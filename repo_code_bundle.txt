@@ -1,0 +1,4772 @@
+
+===== README.md =====
+real-estate-valuation
+==============================
+
+A end ot end Machine Learning Based project for house and flats prediction for gurgaon ith complete MLOPs concepts
+
+Project Organization
+------------
+
+    ├── LICENSE
+    ├── Makefile           <- Makefile with commands like `make data` or `make train`
+    ├── README.md          <- The top-level README for developers using this project.
+    ├── data
+    │   ├── external       <- Data from third party sources.
+    │   ├── interim        <- Intermediate data that has been transformed.
+    │   ├── processed      <- The final, canonical data sets for modeling.
+    │   └── raw            <- The original, immutable data dump.
+    │
+    ├── docs               <- A default Sphinx project; see sphinx-doc.org for details
+    │
+    ├── models             <- Trained and serialized models, model predictions, or model summaries
+    │
+    ├── notebooks          <- Jupyter notebooks. Naming convention is a number (for ordering),
+    │                         the creator's initials, and a short `-` delimited description, e.g.
+    │                         `1.0-jqp-initial-data-exploration`.
+    │
+    ├── references         <- Data dictionaries, manuals, and all other explanatory materials.
+    │
+    ├── reports            <- Generated analysis as HTML, PDF, LaTeX, etc.
+    │   └── figures        <- Generated graphics and figures to be used in reporting
+    │
+    ├── requirements.txt   <- The requirements file for reproducing the analysis environment, e.g.
+    │                         generated with `pip freeze > requirements.txt`
+    │
+    ├── setup.py           <- makes project pip installable (pip install -e .) so src can be imported
+    ├── src                <- Source code for use in this project.
+    │   ├── __init__.py    <- Makes src a Python module
+    │   │
+    │   ├── data           <- Scripts to download or generate data
+    │   │   └── make_dataset.py
+    │   │
+    │   ├── features       <- Scripts to turn raw data into features for modeling
+    │   │   └── build_features.py
+    │   │
+    │   ├── models         <- Scripts to train models and then use trained models to make
+    │   │   │                 predictions
+    │   │   ├── predict_model.py
+    │   │   └── train_model.py
+    │   │
+    │   └── visualization  <- Scripts to create exploratory and results oriented visualizations
+    │       └── visualize.py
+    │
+    └── tox.ini            <- tox file with settings for running tox; see tox.readthedocs.io
+
+
+--------
+
+<p><small>Project based on the <a target="_blank" href="https://drivendata.github.io/cookiecutter-data-science/">cookiecutter data science project template</a>. #cookiecutterdatascience</small></p>
+
+===== requirements.txt =====
+# Install this repository as an editable package so src can be imported.
+-e .
+
+# Data processing and core machine-learning pipeline.
+numpy>=1.23
+pandas>=1.5
+scikit-learn>=1.2
+joblib>=1.2
+
+# Jupyter notebooks, visual analysis, and statistical insights.
+jupyter>=1.0
+ipykernel>=6.20
+matplotlib>=3.7
+seaborn>=0.12
+plotly>=5.14
+wordcloud>=1.9
+statsmodels>=0.14
+ydata-profiling>=4.6
+
+# Optional/advanced estimators and model-selection notebooks.
+xgboost>=1.7
+catboost>=1.2
+lightgbm>=4.0
+category-encoders>=2.6
+optuna>=3.1
+shap>=0.42
+
+# Pipeline orchestration and repository workflows.
+Flask>=3.0
+dvc>=3.0
+dagshub>=0.3
+mlflow>=3.0
+awscli
+flake8
+Sphinx
+coverage
+
+===== flask-app/requirements.txt =====
+Flask>=3.1,<4
+gunicorn>=23,<24
+joblib>=1.4,<2
+matplotlib>=3.9,<4
+numpy>=2.0,<3
+pandas>=3.0,<4
+pyarrow>=20,<25
+plotly>=6.0,<8
+seaborn>=0.13,<1
+wordcloud>=1.9,<2
+scikit-learn>=1.7,<2
+xgboost-cpu>=3.0,<4
+category-encoders>=2.8,<3
+
+===== dvc.yaml =====
+stages:
+  1_data_preprocessing_flats:
+    cmd: python src/data/1_data_pre_flats.py
+    deps:
+    - src/data/1_data_pre_flats.py
+    outs:
+    - data/processed/flats
+  2_data_preprocessing_houses:
+    cmd: python src/data/2_data_pre_houses.py
+    deps:
+    - src/data/1_data_pre_flats.py
+    - src/data/2_data_pre_houses.py
+    outs:
+    - data/processed/houses
+  3_merging_both_houses_and_flats:
+    cmd: python src/data/3_merge.py
+    deps:
+    - src/data/2_data_pre_houses.py
+    - src/data/3_merge.py
+    outs:
+    - data/processed/merged
+  4_preprocessing_on_merged_data:
+    cmd: python src/data/4_merged_preprocessing.py
+    deps:
+    - src/data/3_merge.py
+    - src/data/4_merged_preprocessing.py
+    outs:
+    - data/processed/cleaned
+  5_feature_engineering:
+    cmd: python src/features/1_feature_engineering.py
+    deps:
+    - data/processed/cleaned/
+    - src/features/1_feature_engineering.py
+    outs:
+    - data/interim/
+  6_outlier_detection:
+    cmd: python src/data/5_outlier_detection.py
+    deps:
+    - data/interim/v1/
+    - src/data/5_outlier_detection.py
+    outs:
+    - data/processed/outlier_removed/
+  7_missing_values:
+    cmd: python src/data/6_missing_value.py
+    deps:
+    - data/processed/outlier_removed/
+    - src/data/6_missing_value.py
+    outs:
+    - data/processed/missing_value/
+  8_feature_selection:
+    cmd: python src/features/2_feature_selection.py
+    deps:
+    - data/processed/missing_value/
+    - src/features/2_feature_selection.py
+    outs:
+    - data/processed/feature_selection/
+  9_feature_transformation:
+    cmd: python src/features/3_feature_transformation.py
+    deps:
+    - data/processed/feature_selection/
+    - src/features/3_feature_transformation.py
+    outs:
+    - data/processed/feature_transformation/
+  10_model_training:
+    cmd: python src/models/train_model.py
+    deps:
+    - data/processed/feature_selection/gurgaon_properties_post_feature_selection_v2.csv
+    - src/models/train_model.py
+    - params.yaml
+    outs:
+    - model/pipeline.pkl
+    - model/preprocessor.pkl
+    - model/model_metadata.json
+  11_model_registry:
+    cmd: python src/models/registry_model.py --model-dir model --output-path 
+      reports/model_registry/registration.json --model-name 
+      gurgaon-real-estate-pipeline
+    deps:
+    - model/pipeline.pkl
+    - model/preprocessor.pkl
+    - model/model_metadata.json
+    - src/models/registry_model.py
+    outs:
+    - reports/model_registry/registration.json
+  12_model_prediction:
+    cmd: python src/models/predict_model.py --input-path 
+      data/processed/feature_selection/gurgaon_properties_post_feature_selection_v2.csv
+      --output-path reports/predictions/predictions.csv --output-dir 
+      reports/predictions --model-dir model
+    deps:
+    - data/processed/feature_selection/gurgaon_properties_post_feature_selection_v2.csv
+    - src/models/predict_model.py
+    - model/pipeline.pkl
+    - model/preprocessor.pkl
+    - model/model_metadata.json
+    outs:
+    - reports/predictions/predictions.csv
+  13_recommendation:
+    cmd: python src/models/recommendation.py
+    deps:
+    - data/raw/appartments.csv
+    - src/models/recommendation.py
+    outs:
+    - model/recommendation/
+params:
+- dvclive/params.yaml
+metrics:
+- dvclive/metrics.json
+plots:
+- dvclive/plots/metrics:
+    x: step
+artifacts:
+  pipeline:
+    path: model/pipeline.pkl
+  preprocessor:
+    path: model/preprocessor.pkl
+  model_metadata:
+    path: model/model_metadata.json
+
+===== params.yaml =====
+model_building:
+  target_column: price
+  validation_size: 0.2
+  random_state: 42
+
+  xgboost:
+    n_estimators: 974
+    learning_rate: 0.10526914056016663
+    max_depth: 12
+    min_child_weight: 1
+    gamma: 0.018795185277108897
+    subsample: 0.8079122956973779
+    colsample_bytree: 0.7947938787822193
+    reg_alpha: 4.17187378088139e-05
+    reg_lambda: 2.1089841197246224e-07
+
+===== dvclive/metrics.json =====
+{
+    "validation_mae": 0.475179003131768,
+    "validation_mse": 0.9938471084054195,
+    "validation_rmse": 0.9969188073285705,
+    "validation_r2": 0.8594384481603622
+}
+
+===== dvclive/params.yaml =====
+target_column: price
+validation_size: 0.2
+random_state: 42
+n_training_rows: 3778
+n_features: 12
+xgboost_n_estimators: 974
+xgboost_learning_rate: 0.10526914056016663
+xgboost_max_depth: 12
+xgboost_min_child_weight: 1
+xgboost_gamma: 0.018795185277108897
+xgboost_subsample: 0.8079122956973779
+xgboost_colsample_bytree: 0.7947938787822193
+xgboost_reg_alpha: 4.17187378088139e-05
+xgboost_reg_lambda: 2.1089841197246224e-07
+
+===== .github/workflows/ci.yaml =====
+name: Gurgaon Estate CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gurgaon-estate-production
+  cancel-in-progress: false
+
+jobs:
+  build-test-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AWS_REGION: ap-southeast-2
+      AWS_ACCOUNT_ID: "970734043001"
+      ECR_REPOSITORY: gugaon_estate_ecr
+      ECR_IMAGE: 970734043001.dkr.ecr.ap-southeast-2.amazonaws.com/gugaon_estate_ecr
+      DVC_REMOTE_BUCKET: gurgaon-estate
+      CODEDEPLOY_APP: gurgaon-estate
+      CODEDEPLOY_GROUP: gurgaon-estate-deployment-group
+      TARGET_GROUP_ARN: arn:aws:elasticloadbalancing:ap-southeast-2:970734043001:targetgroup/gurgaon-estate-public-tg/740a28249f892420
+      PUBLIC_URL: http://ec2-balancer-1-1963961444.ap-southeast-2.elb.amazonaws.com:8080
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.10"
+          cache: pip
+          cache-dependency-path: flask-app/requirements.txt
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Validate AWS deployment resources
+        run: |
+          aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" --region "$AWS_REGION" >/dev/null
+          aws deploy get-deployment-group --application-name "$CODEDEPLOY_APP" --deployment-group-name "$CODEDEPLOY_GROUP" --region "$AWS_REGION" >/dev/null
+          aws elbv2 describe-target-groups --target-group-arns "$TARGET_GROUP_ARN" --region "$AWS_REGION" >/dev/null
+
+      - name: Install DVC and application test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "dvc[s3]>=3.0,<4" -r flask-app/requirements.txt
+
+      - name: Restore only the DVC artifacts required by the web application
+        run: |
+          dvc pull data/processed/feature_selection model/pipeline.pkl model/recommendation
+          test -s data/processed/feature_selection/gurgaon_properties_post_feature_selection_v2.csv
+          test -s model/pipeline.pkl
+          test -s model/recommendation/recommendation_model.joblib
+          test -s model/recommendation/property_catalog.csv
+
+      - name: Run regression pipeline tests
+        run: python -m unittest tests/test_model.py
+
+      - name: Run Flask API and frontend contract tests
+        run: python -m unittest tests/test_flask_app.py
+
+      - name: Log in to Amazon ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push optimized production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ${{ env.ECR_IMAGE }}:latest
+            ${{ env.ECR_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify CPU-only runtime and report image size
+        run: |
+          docker pull "${ECR_IMAGE}:${GITHUB_SHA}"
+          IMAGE_BYTES="$(docker image inspect --format='{{.Size}}' "${ECR_IMAGE}:${GITHUB_SHA}")"
+          IMAGE_MIB="$((IMAGE_BYTES / 1024 / 1024))"
+          docker run --rm "${ECR_IMAGE}:${GITHUB_SHA}" python -c 'import importlib.metadata as metadata; import pyarrow, xgboost; names={d.metadata["Name"].lower() for d in metadata.distributions()}; assert "xgboost-cpu" in names, "CPU-only XGBoost wheel is missing"; assert not any(name.startswith("nvidia-") for name in names), "Unexpected NVIDIA runtime dependency found"; print("CPU-only XGBoost", metadata.version("xgboost-cpu"), "| PyArrow", pyarrow.__version__, "| XGBoost", xgboost.__version__)'
+          echo "Production image size: **${IMAGE_MIB} MiB** (${IMAGE_BYTES} bytes)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke-test the exact image pushed to ECR
+        run: |
+          docker pull "${ECR_IMAGE}:${GITHUB_SHA}"
+          docker run --detach --name gurgaon-estate-smoke \
+            --publish 127.0.0.1:5050:5000 "${ECR_IMAGE}:${GITHUB_SHA}"
+          cleanup() {
+            docker logs --tail 100 gurgaon-estate-smoke || true
+            docker rm --force gurgaon-estate-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent --show-error --max-time 4 http://127.0.0.1:5050/health; then
+              curl --fail --silent --show-error http://127.0.0.1:5050/ >/dev/null
+              curl --fail --silent --show-error http://127.0.0.1:5050/api/options | python -c 'import json,sys; data=json.load(sys.stdin); assert data["sectors"] and data["apartments"]'
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Container did not become healthy." >&2
+          exit 1
+
+      - name: Package immutable CodeDeploy revision
+        run: |
+          printf '%s\n' "${ECR_IMAGE}:${GITHUB_SHA}" > image_uri.txt
+          zip -r deployment.zip appspec.yml deploy/scripts image_uri.txt
+          test -s deployment.zip
+
+      - name: Upload versioned deployment revision
+        run: |
+          aws s3 cp deployment.zip \
+            "s3://$DVC_REMOTE_BUCKET/deployments/$GITHUB_SHA/deployment.zip" \
+            --region "$AWS_REGION"
+
+      - name: Deploy Gurgaon Estate to its dedicated Auto Scaling Group
+        id: deploy
+        run: |
+          DEPLOYMENT_ID="$(aws deploy create-deployment \
+            --application-name "$CODEDEPLOY_APP" \
+            --deployment-group-name "$CODEDEPLOY_GROUP" \
+            --deployment-config-name CodeDeployDefault.OneAtATime \
+            --s3-location "bucket=$DVC_REMOTE_BUCKET,key=deployments/$GITHUB_SHA/deployment.zip,bundleType=zip" \
+            --file-exists-behavior OVERWRITE \
+            --region "$AWS_REGION" \
+            --query deploymentId --output text)"
+          echo "deployment_id=$DEPLOYMENT_ID" >> "$GITHUB_OUTPUT"
+          echo "Started Gurgaon Estate deployment: $DEPLOYMENT_ID"
+
+      - name: Wait for CodeDeploy deployment
+        env:
+          DEPLOYMENT_ID: ${{ steps.deploy.outputs.deployment_id }}
+        run: |
+          if ! aws deploy wait deployment-successful \
+            --deployment-id "$DEPLOYMENT_ID" --region "$AWS_REGION"; then
+            aws deploy get-deployment --deployment-id "$DEPLOYMENT_ID" \
+              --region "$AWS_REGION" --output json || true
+            exit 1
+          fi
+
+      - name: Verify public target health and website endpoint
+        run: |
+          for attempt in $(seq 1 60); do
+            HEALTHY="$(aws elbv2 describe-target-health \
+              --target-group-arn "$TARGET_GROUP_ARN" \
+              --query 'length(TargetHealthDescriptions[?TargetHealth.State==`healthy`])' \
+              --output text --region "$AWS_REGION")"
+            echo "Healthy Gurgaon Estate targets: $HEALTHY"
+            if [[ "$HEALTHY" -ge 1 ]] && curl --fail --silent --show-error "$PUBLIC_URL/health"; then
+              curl --fail --silent --show-error "$PUBLIC_URL/" >/dev/null
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Gurgaon Estate did not become healthy on the public endpoint." >&2
+          aws elbv2 describe-target-health --target-group-arn "$TARGET_GROUP_ARN" --region "$AWS_REGION"
+          exit 1
+
+===== Dockerfile =====
+# syntax=docker/dockerfile:1.7
+# Keep the runtime aligned with the Python 3.14 environment used by CI/model artifacts.
+FROM python:3.14.10-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    MPLCONFIGDIR=/tmp/matplotlib
+
+WORKDIR /app
+
+# XGBoost's runtime requires libgomp. Install no build toolchain or optional OS packages.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY flask-app/requirements.txt /tmp/requirements.txt
+
+# Wheels only: avoids compiling scientific packages and keeps the final image lean.
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-compile --only-binary=:all: -r /tmp/requirements.txt
+
+COPY flask-app/ /app/app/
+COPY data/processed/feature_selection/gurgaon_properties_post_feature_selection_v2.csv /app/data/processed/feature_selection/gurgaon_properties_post_feature_selection_v2.csv
+COPY model/pipeline.pkl /app/model/pipeline.pkl
+COPY model/recommendation/recommendation_model.joblib /app/model/recommendation/recommendation_model.joblib
+COPY model/recommendation/property_catalog.csv /app/model/recommendation/property_catalog.csv
+
+RUN groupadd --system app \
+    && useradd --system --gid app --home-dir /app app \
+    && mkdir -p /tmp/matplotlib \
+    && chown -R app:app /app /tmp/matplotlib
+
+USER app
+WORKDIR /app/app
+
+EXPOSE 5000
+
+# One process keeps the loaded data/model in memory once; threads handle concurrent requests.
+CMD ["gunicorn", "--bind=0.0.0.0:5000", "--workers=1", "--threads=4", "--timeout=120", "--access-logfile=-", "--error-logfile=-", "app:app"]
+
+===== compose.yaml =====
+services:
+  server:
+    build:
+      context: .
+    ports:
+      - 5000:5000
+
+===== appspec.yml =====
+version: 0.0
+os: linux
+hooks:
+  ApplicationStart:
+    - location: deploy/scripts/start_docker.sh
+      timeout: 300
+      runas: root
+  ValidateService:
+    - location: deploy/scripts/validate_service.sh
+      timeout: 180
+      runas: root
+
+===== deploy/scripts/start_docker.sh =====
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+AWS_REGION="ap-southeast-2"
+AWS_ACCOUNT_ID="970734043001"
+ECR_REPOSITORY="gugaon_estate_ecr"
+CONTAINER_NAME="gurgaon-estate"
+LEGACY_CONTAINER_NAME="my-app"
+LEGACY_IMAGE="jubito27/sentiment-2:latest"
+REVISION_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+IMAGE_URI="$(cat "${REVISION_ROOT}/image_uri.txt")"
+EXPECTED_PREFIX="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:"
+
+if [[ "${IMAGE_URI}" != "${EXPECTED_PREFIX}"* ]]; then
+  echo "Unexpected Gurgaon Estate image URI in deployment revision: ${IMAGE_URI}" >&2
+  exit 1
+fi
+
+systemctl enable --now docker
+aws ecr get-login-password --region "${AWS_REGION}" \
+  | docker login --username AWS --password-stdin \
+      "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+# Pull the immutable image before stopping the currently running service.
+docker pull "${IMAGE_URI}"
+
+# This instance previously ran the unrelated Sentiment Predictor container
+# under the generic name "my-app". Remove it only when its image matches the
+# exact known legacy image; never remove an unknown workload automatically.
+if docker inspect "${LEGACY_CONTAINER_NAME}" >/dev/null 2>&1; then
+  LEGACY_RUNNING_IMAGE="$(docker inspect --format '{{.Config.Image}}' "${LEGACY_CONTAINER_NAME}")"
+  if [[ "${LEGACY_RUNNING_IMAGE}" == "${LEGACY_IMAGE}" ]]; then
+    echo "Removing stale Sentiment Predictor container from the Gurgaon host."
+    docker rm --force "${LEGACY_CONTAINER_NAME}"
+  else
+    echo "Refusing to remove unexpected container '${LEGACY_CONTAINER_NAME}' using image '${LEGACY_RUNNING_IMAGE}'." >&2
+    exit 1
+  fi
+fi
+
+docker rm --force "${CONTAINER_NAME}" >/dev/null 2>&1 || true
+
+REMAINING_PORT_80="$(docker ps --filter publish=80 --format '{{.Names}}')"
+if [[ -n "${REMAINING_PORT_80}" ]]; then
+  echo "Port 80 is still occupied by an unexpected container: ${REMAINING_PORT_80}" >&2
+  exit 1
+fi
+
+docker run --detach \
+  --name "${CONTAINER_NAME}" \
+  --restart unless-stopped \
+  --init \
+  --publish 80:5000 \
+  --memory 768m \
+  --log-opt max-size=10m \
+  --log-opt max-file=3 \
+  "${IMAGE_URI}"
+
+echo "Started ${CONTAINER_NAME} using ${IMAGE_URI}"
+
+===== deploy/scripts/validate_service.sh =====
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+for attempt in $(seq 1 60); do
+  if curl --fail --silent --show-error --max-time 5 http://127.0.0.1/health >/dev/null; then
+    docker ps --filter "name=^/gurgaon-estate$" --format '{{.Names}} {{.Status}}'
+    exit 0
+  fi
+  sleep 2
+done
+
+echo "Gurgaon Estate failed its local /health check." >&2
+docker ps -a --filter "name=^/gurgaon-estate$" || true
+docker logs --tail 200 gurgaon-estate || true
+exit 1
+
+===== src/features/1_feature_engineering.py =====
+import os
+import re
+import sys
+import ast
+import pathlib
+import logging
+
+import numpy as np
+import pandas as pd
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler, MultiLabelBinarizer
+
+
+# ---------------- Logging setup ----------------
+
+def setup_logging(level: int = logging.DEBUG) -> logging.Logger:
+    logger = logging.getLogger("data_preprocessing_houses")
+    logger.setLevel(level)
+
+    if logger.handlers:
+        return logger
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(level)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+logger = setup_logging(logging.DEBUG)
+
+
+def load_data(data_path: str, apartment_path: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    logger.debug("Loading data function started...")
+    logger.debug("Loading data")
+
+    if not os.path.isfile(data_path):
+        logger.error("Input CSV file does not exist: %s", data_path)
+        raise FileNotFoundError(f"Input CSV file does not exist: {data_path}")
+
+    if not os.path.isfile(apartment_path):
+        logger.error("Apartment CSV file does not exist: %s", apartment_path)
+        raise FileNotFoundError(f"Apartment CSV file does not exist: {apartment_path}")
+
+    try:
+        df = pd.read_csv(data_path)
+        app_df = pd.read_csv(apartment_path)
+
+        logger.debug("Main data loaded successfully. Shape: %s", df.shape)
+        logger.debug("Apartment data loaded successfully. Shape: %s", app_df.shape)
+
+        return df, app_df
+
+    except Exception:
+        logger.exception("Failed to load data from %s or %s", data_path, apartment_path)
+        raise
+
+
+def get_super_built_up_area(text) -> float | None:
+    if not isinstance(text, str):
+        return None
+
+    match = re.search(r"Super Built up area\s*(\d+\.?\d*)", text, flags=re.IGNORECASE)
+    return float(match.group(1)) if match else None
+
+
+def get_area(text, area_type: str) -> float | None:
+    if not isinstance(text, str):
+        return None
+
+    pattern = re.escape(area_type) + r"\s*:\s*(\d+\.?\d*)"
+    match = re.search(pattern, text, flags=re.IGNORECASE)
+    return float(match.group(1)) if match else None
+
+
+def convert_to_sqft(text, area_value) -> float | None:
+    if area_value is None or not isinstance(text, str):
+        return area_value
+
+    pattern = re.escape(str(area_value)) + r"\s*\((\d+\.?\d*)\s*sq\.?m\.?\)"
+    match = re.search(pattern, text, flags=re.IGNORECASE)
+
+    if match:
+        return float(match.group(1)) * 10.7639
+
+    return area_value
+
+
+def extract_plot_area(area_with_type) -> float | None:
+    if not isinstance(area_with_type, str):
+        return None
+
+    match = re.search(r"Plot area\s*(\d+\.?\d*)", area_with_type, flags=re.IGNORECASE)
+    return float(match.group(1)) if match else None
+
+
+def convert_scale(row) -> float | None:
+    area = row["area"]
+    built_up_area = row["built_up_area"]
+
+    if pd.isna(area) or pd.isna(built_up_area) or built_up_area == 0:
+        return built_up_area
+
+    ratio = area / built_up_area
+
+    if round(ratio) == 9:
+        return built_up_area * 9
+    if round(ratio) == 11:
+        return built_up_area * 10.7
+
+    return built_up_area
+
+
+def categorize_age_possession(value) -> str:
+    if pd.isna(value):
+        return "Undefined"
+
+    value = str(value)
+
+    if any(
+        phrase in value
+        for phrase in (
+            "0 to 1 Year Old",
+            "Within 6 months",
+            "Within 3 months",
+        )
+    ):
+        return "New Property"
+
+    if "1 to 5 Year Old" in value:
+        return "Relatively New"
+
+    if "5 to 10 Year Old" in value:
+        return "Moderately Old"
+
+    if "10+ Year Old" in value:
+        return "Old Property"
+
+    if "Under Construction" in value or "By" in value:
+        return "Under Construction"
+
+    try:
+        int(value.split()[-1])
+        return "Under Construction"
+    except (ValueError, IndexError):
+        return "Undefined"
+
+
+def get_furnishing_count(details, furnishing: str) -> int:
+    if not isinstance(details, str):
+        return 0
+
+    if f"No {furnishing}" in details:
+        return 0
+
+    pattern = re.compile(rf"(\d+)\s+{re.escape(furnishing)}", flags=re.IGNORECASE)
+    match = pattern.search(details)
+
+    if match:
+        return int(match.group(1))
+
+    if re.search(rf"\b{re.escape(furnishing)}\b", details, flags=re.IGNORECASE):
+        return 1
+
+    return 0
+
+
+def normalize_feature_name(name: str) -> str:
+    """Make feature-name matching insensitive to case, spacing and punctuation."""
+    return re.sub(r"[^a-z0-9]", "", str(name).lower())
+
+
+LUXURY_WEIGHTS = {
+    "24/7 Power Backup": 8,
+    "24/7 Water Supply": 4,
+    "24x7 Security": 7,
+    "ATM": 4,
+    "Aerobics Centre": 6,
+    "Airy Rooms": 8,
+    "Amphitheatre": 7,
+    "Badminton Court": 7,
+    "Banquet Hall": 8,
+    "Bar/Chill-Out Lounge": 9,
+    "Barbecue": 7,
+    "Basketball Court": 7,
+    "Billiards": 7,
+    "Bowling Alley": 8,
+    "Business Lounge": 9,
+    "CCTV Camera Security": 8,
+    "Cafeteria": 6,
+    "Car Parking": 6,
+    "Card Room": 6,
+    "Centrally Air Conditioned": 9,
+    "Changing Area": 6,
+    "Children's Play Area": 7,
+    "Cigar Lounge": 9,
+    "Clinic": 5,
+    "Club House": 9,
+    "Concierge Service": 9,
+    "Conference room": 8,
+    "Creche/Day care": 7,
+    "Cricket Pitch": 7,
+    "Doctor on Call": 6,
+    "Earthquake Resistant": 5,
+    "Entrance Lobby": 7,
+    "False Ceiling Lighting": 6,
+    "Feng Shui / Vaastu Compliant": 5,
+    "Fire Fighting Systems": 8,
+    "Fitness Centre / GYM": 8,
+    "Flower Garden": 7,
+    "Food Court": 6,
+    "Foosball": 5,
+    "Football": 7,
+    "Fountain": 7,
+    "Gated Community": 7,
+    "Golf Course": 10,
+    "Grocery Shop": 6,
+    "Gymnasium": 8,
+    "High Ceiling Height": 8,
+    "High Speed Elevators": 8,
+    "Infinity Pool": 9,
+    "Intercom Facility": 7,
+    "Internal Street Lights": 6,
+    "Internet/wi-fi connectivity": 7,
+    "Jacuzzi": 9,
+    "Jogging Track": 7,
+    "Landscape Garden": 8,
+    "Laundry": 6,
+    "Lawn Tennis Court": 8,
+    "Library": 8,
+    "Lounge": 8,
+    "Low Density Society": 7,
+    "Maintenance Staff": 6,
+    "Manicured Garden": 7,
+    "Medical Centre": 5,
+    "Milk Booth": 4,
+    "Mini Theatre": 9,
+    "Multipurpose Court": 7,
+    "Multipurpose Hall": 7,
+    "Natural Light": 8,
+    "Natural Pond": 7,
+    "Park": 8,
+    "Party Lawn": 8,
+    "Piped Gas": 7,
+    "Pool Table": 7,
+    "Power Back up Lift": 8,
+    "Private Garden / Terrace": 9,
+    "Property Staff": 7,
+    "RO System": 7,
+    "Rain Water Harvesting": 7,
+    "Reading Lounge": 8,
+    "Restaurant": 8,
+    "Salon": 8,
+    "Sauna": 9,
+    "Security / Fire Alarm": 9,
+    "Security Personnel": 9,
+    "Separate entry for servant room": 8,
+    "Sewage Treatment Plant": 6,
+    "Shopping Centre": 7,
+    "Skating Rink": 7,
+    "Solar Lighting": 6,
+    "Solar Water Heating": 7,
+    "Spa": 9,
+    "Spacious Interiors": 9,
+    "Squash Court": 8,
+    "Steam Room": 9,
+    "Sun Deck": 8,
+    "Swimming Pool": 8,
+    "Temple": 5,
+    "Theatre": 9,
+    "Toddler Pool": 7,
+    "Valet Parking": 9,
+    "Video Door Security": 9,
+    "Visitor Parking": 7,
+    "Water Softener Plant": 7,
+    "Water Storage": 7,
+    "Water purifier": 7,
+    "Yoga/Meditation Area": 7,
+}
+
+
+def parse_feature_list(value) -> list:
+    if not isinstance(value, str):
+        return []
+
+    value = value.strip()
+
+    if not value.startswith("["):
+        return []
+
+    try:
+        parsed = ast.literal_eval(value)
+
+        if isinstance(parsed, list):
+            return [str(item).strip() for item in parsed if str(item).strip()]
+
+        return []
+
+    except (ValueError, SyntaxError):
+        return []
+
+
+def feature_engineering(df: pd.DataFrame, app_df: pd.DataFrame) -> pd.DataFrame:
+    logger.debug("Feature engineering function started...")
+    logger.debug("Processing...")
+
+    required_columns = [
+        "areaWithType",
+        "additionalRoom",
+        "agePossession",
+        "furnishDetails",
+        "features",
+        "society",
+        "area",
+    ]
+
+    missing_columns = [column for column in required_columns if column not in df.columns]
+
+    if missing_columns:
+        raise KeyError(f"Missing required columns in main data: {missing_columns}")
+
+    if "PropertyName" not in app_df.columns or "TopFacilities" not in app_df.columns:
+        raise KeyError(
+            "Apartment data must contain 'PropertyName' and 'TopFacilities' columns."
+        )
+
+    # ---------------- Area extraction ----------------
+
+    df["super_built_up_area"] = df["areaWithType"].apply(get_super_built_up_area)
+    df["super_built_up_area"] = df.apply(
+        lambda row: convert_to_sqft(row["areaWithType"], row["super_built_up_area"]),
+        axis=1,
+    )
+
+    df["built_up_area"] = df["areaWithType"].apply(
+        lambda text: get_area(text, "Built Up area")
+    )
+    df["built_up_area"] = df.apply(
+        lambda row: convert_to_sqft(row["areaWithType"], row["built_up_area"]),
+        axis=1,
+    )
+
+    df["carpet_area"] = df["areaWithType"].apply(
+        lambda text: get_area(text, "Carpet area")
+    )
+    df["carpet_area"] = df.apply(
+        lambda row: convert_to_sqft(row["areaWithType"], row["carpet_area"]),
+        axis=1,
+    )
+
+    all_area_missing = (
+        df["super_built_up_area"].isna()
+        & df["built_up_area"].isna()
+        & df["carpet_area"].isna()
+    )
+
+    if all_area_missing.any():
+        plot_area = df.loc[all_area_missing, "areaWithType"].apply(extract_plot_area)
+        converted_plot_area = df[all_area_missing].apply(convert_scale, axis=1)
+
+        df.loc[all_area_missing, "built_up_area"] = converted_plot_area
+
+        logger.debug(
+            "Imputed built-up area from plot area for %d rows",
+            all_area_missing.sum(),
+        )
+
+    # ---------------- Additional rooms ----------------
+
+    additional_room_columns = [
+        "study room",
+        "servant room",
+        "store room",
+        "pooja room",
+        "others",
+    ]
+
+    additional_room_text = df["additionalRoom"].fillna("").astype(str).str.lower()
+
+    for column in additional_room_columns:
+        df[column] = additional_room_text.str.contains(
+            re.escape(column), regex=True
+        ).astype(int)
+
+    # ---------------- Age / possession ----------------
+
+    df["agePossession"] = df["agePossession"].apply(categorize_age_possession)
+
+    # ---------------- Furnishing details ----------------
+
+    all_furnishings = []
+
+    for detail in df["furnishDetails"].dropna():
+        if not isinstance(detail, str):
+            continue
+
+        cleaned = (
+            detail.replace("[", "")
+            .replace("]", "")
+            .replace("'", "")
+            .replace('"', "")
+        )
+
+        all_furnishings.extend(
+            item.strip() for item in cleaned.split(",") if item.strip()
+        )
+
+    unique_furnishings = sorted(set(all_furnishings))
+
+    columns_to_include = sorted(
+        {
+            re.sub(r"^No\s+|\d+", "", furnishing).strip()
+            for furnishing in unique_furnishings
+        }
+    )
+    columns_to_include = [item for item in columns_to_include if item]
+
+    if columns_to_include:
+        for furnishing in columns_to_include:
+            df[furnishing] = df["furnishDetails"].apply(
+                lambda value, furnishing=furnishing: get_furnishing_count(
+                    value, furnishing
+                )
+            )
+
+        furnishings_df = df[columns_to_include].fillna(0)
+
+        scaler = StandardScaler()
+        scaled_furnishing_data = scaler.fit_transform(furnishings_df)
+
+        kmeans = KMeans(n_clusters=3, random_state=42, n_init=10)
+        df["furnishing_type"] = kmeans.fit_predict(scaled_furnishing_data)
+
+        logger.debug("Created %d furnishing columns", len(columns_to_include))
+    else:
+        df["furnishing_type"] = 0
+        logger.warning("No furnishing details found; furnishing_type set to 0")
+
+    # ---------------- Apartment features ----------------
+
+    app_df["PropertyName"] = app_df["PropertyName"].astype(str).str.lower().str.strip()
+    app_df = app_df.drop_duplicates(subset=["PropertyName"])
+
+    missing_features_mask = df["features"].isna()
+
+    if missing_features_mask.any():
+        apartment_features = (
+            df.loc[missing_features_mask]
+            .merge(
+                app_df[["PropertyName", "TopFacilities"]],
+                left_on=df.loc[missing_features_mask, "society"]
+                .astype(str)
+                .str.lower()
+                .str.strip(),
+                right_on="PropertyName",
+                how="left",
+            )["TopFacilities"]
+        )
+
+        df.loc[missing_features_mask, "features"] = apartment_features.to_numpy()
+
+    df["features_list"] = df["features"].apply(parse_feature_list)
+
+    # Normalize names so 'PowerBack up Lift' and 'Power Back up Lift' match.
+    df["features_list"] = df["features_list"].apply(
+        lambda values: [normalize_feature_name(value) for value in values]
+    )
+
+    mlb = MultiLabelBinarizer()
+    feature_matrix = mlb.fit_transform(df["features_list"])
+
+    feature_columns = [normalize_feature_name(column) for column in mlb.classes_]
+    features_binary_df = pd.DataFrame(
+        feature_matrix, columns=feature_columns, index=df.index
+    )
+
+    # ---------------- Luxury score ----------------
+
+    normalized_weights = {
+        normalize_feature_name(name): weight
+        for name, weight in LUXURY_WEIGHTS.items()
+    }
+
+    available_weighted_features = [
+        column for column in features_binary_df.columns if column in normalized_weights
+    ]
+
+    if available_weighted_features:
+        luxury_score = (
+            features_binary_df[available_weighted_features]
+            .mul(
+                pd.Series(
+                    {
+                        column: normalized_weights[column]
+                        for column in available_weighted_features
+                    }
+                )
+            )
+            .sum(axis=1)
+        )
+    else:
+        luxury_score = pd.Series(0, index=df.index)
+
+    df["luxury_score"] = luxury_score
+
+    unmatched_features = set(features_binary_df.columns) - set(normalized_weights)
+
+    if unmatched_features:
+        logger.debug(
+            "%d feature columns had no luxury weight and were ignored",
+            len(unmatched_features),
+        )
+
+    # ---------------- Cleanup ----------------
+
+    columns_to_drop = [
+        column
+        for column in [
+            "nearbyLocations",
+            "furnishDetails",
+            "features",
+            "features_list",
+            "additionalRoom",
+        ]
+        if column in df.columns
+    ]
+
+    df.drop(columns=columns_to_drop, inplace=True)
+
+    logger.debug("Feature engineering completed. Final shape: %s", df.shape)
+    logger.debug("Final columns: %s", list(df.columns))
+
+    return df
+
+
+def save_data(df: pd.DataFrame, output_path: str, output_dir: str) -> None:
+    logger.debug("save_data function started")
+
+    if df is None:
+        raise ValueError("Cannot save data because the feature-engineered DataFrame is None.")
+
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        logger.debug("Output directory ready: %s", output_dir)
+
+        df.to_csv(output_path, index=False)
+        logger.debug("Data saved successfully at: %s", output_path)
+
+    except Exception:
+        logger.exception("Could not save DataFrame to %s", output_path)
+        raise
+
+
+def main(
+    data_path: str,
+    apartment_path: str,
+    output_path: str,
+    output_dir: str,
+) -> None:
+    try:
+        logger.info("Main function execution started")
+
+        df, app_df = load_data(
+            data_path=data_path,
+            apartment_path=apartment_path,
+        )
+
+        logger.debug(
+            "Raw dataframe shapes - main: %s, apartments: %s",
+            df.shape,
+            app_df.shape,
+        )
+
+        df = feature_engineering(df=df, app_df=app_df)
+
+        logger.debug("Feature engineering completed")
+
+        save_data(
+            df=df,
+            output_path=output_path,
+            output_dir=output_dir,
+        )
+
+        logger.info("Pipeline completed successfully")
+
+    except Exception:
+        logger.exception("Pipeline failed")
+        raise
+
+
+if __name__ == "__main__":
+    current_file = pathlib.Path(__file__)
+    home_dir = current_file.parent.parent.parent
+
+    logger.info("Current file: %s", current_file)
+    logger.info("Home directory: %s", home_dir)
+
+    data_path = home_dir / "data" / "processed" / "cleaned" / "gurgaon.csv"
+    apartment_path = home_dir / "data" / "raw" / "appartments.csv"
+    output_dir = home_dir / "data" / "interim" / "v1"
+    output_path = output_dir / "gurgaon_v1.csv"
+
+    logger.debug("Data path: %s", data_path)
+    logger.debug("Apartment path: %s", apartment_path)
+    logger.debug("Output directory: %s", output_dir)
+    logger.debug("Output path: %s", output_path)
+
+    main(
+        data_path=str(data_path),
+        apartment_path=str(apartment_path),
+        output_path=str(output_path),
+        output_dir=str(output_dir),
+    )
+===== src/features/2_feature_selection.py =====
+import os
+import sys
+import pathlib
+import logging
+
+import pandas as pd
+import numpy as np
+from sklearn.preprocessing import OrdinalEncoder
+
+
+# ---------------- Logging setup ----------------
+
+def setup_logging(level: int = logging.DEBUG) -> logging.Logger:
+    """Configure console logging at the requested level."""
+    logger = logging.getLogger("feature_selection")
+    logger.setLevel(level)
+
+    # Avoid duplicate handlers if this module is imported/run repeatedly
+    if logger.handlers:
+        return logger
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(level)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+logger = setup_logging(logging.DEBUG)
+
+
+def load_data(data_path: str) -> pd.DataFrame:
+    logger.debug("Loading data function started...")
+    logger.debug("Loading data")
+
+    if not os.path.isfile(data_path):
+        logger.error("Input CSV file does not exist: %s", data_path)
+        raise FileNotFoundError(f"Input CSV file does not exist: {data_path}")
+
+    try:
+        df = pd.read_csv(data_path)
+        logger.debug("Data loaded successfully. Shape: %s", df.shape)
+        return df
+
+    except Exception:
+        logger.exception("Failed to load data: %s", data_path)
+        raise
+
+def categorize_luxury(score):
+    if pd.isna(score):
+        return None
+
+    if 0 <= score < 50:
+        return "Low"
+    elif 50 <= score < 150:
+        return "Medium"
+    elif score >= 150:
+        return "High"
+    else:
+        return None
+
+def categorize_floor(floor):
+    if pd.isna(floor):
+        return None
+
+    if 0 <= floor <= 2:
+        return "Low Floor"
+    elif 3 <= floor <= 10:
+        return "Mid Floor"
+    elif 11 <= floor <= 51:
+        return "High Floor"
+    else:
+        return None
+
+def feature_selection(df: pd.DataFrame) -> pd.DataFrame:
+    required_columns = [
+        "property_type",
+        "sector",
+        "price",
+        "bedRoom",
+        "bathroom",
+        "balcony",
+        "floorNum",
+        "agePossession",
+        "built_up_area",
+        "study room",
+        "servant room",
+        "store room",
+        "pooja room",
+        "others",
+        "furnishing_type",
+        "luxury_score",
+    ]
+
+    missing_columns = [column for column in required_columns if column not in df.columns]
+    if missing_columns:
+        raise KeyError(
+            f"Missing required columns for feature selection: {missing_columns}"
+        )
+
+    train_df = df[required_columns].copy()
+
+    train_df["luxury_category"] = train_df["luxury_score"].apply(categorize_luxury)
+    train_df["floor_category"] = train_df["floorNum"].apply(categorize_floor)
+    train_df.drop(
+        columns=["floorNum", "luxury_score"],
+        inplace=True,
+    )
+
+    data_label_encoded = train_df.copy()
+    categorical_cols = data_label_encoded.select_dtypes(
+        include=["object", "category"]
+    ).columns
+
+    for col in categorical_cols:
+        encoder = OrdinalEncoder(
+            handle_unknown="use_encoded_value",
+            unknown_value=-1,
+        )
+        data_label_encoded[col] = encoder.fit_transform(
+            data_label_encoded[[col]]
+        )
+        logger.debug("Ordinal categories for %s: %s", col, encoder.categories_)
+
+    X_label = data_label_encoded.drop(columns=["price"])
+    y_label = data_label_encoded["price"]
+
+    weak_features = ["pooja room", "study room", "others"]
+    existing_weak_features = [
+        column for column in weak_features if column in X_label.columns
+    ]
+    selected_df = X_label.drop(columns=existing_weak_features)
+    selected_df["price"] = y_label
+
+    logger.debug(
+        "Feature selection completed. Dropped weak features: %s",
+        existing_weak_features,
+    )
+    logger.debug("Selected dataframe shape: %s", selected_df.shape)
+    logger.debug("Selected dataframe columns: %s", list(selected_df.columns))
+
+    return selected_df
+
+
+def convert_to_v2_format(
+    selected_df: pd.DataFrame,
+    source_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """
+    Create the notebook-style v2 output without changing the numeric CSV.
+
+    The numeric output encodes text categories, so values such as sector names
+    and the original ``3+`` balcony label cannot be safely recovered from that
+    file alone. Use the same source rows to restore those original categories,
+    while retaining the selected numeric data and the notebook's v2 column
+    order.
+    """
+    logger.info(
+        "Building the v2-style output from selected rows and original categories"
+    )
+
+    if not selected_df.index.is_unique or not source_df.index.is_unique:
+        raise ValueError(
+            "Source and selected DataFrame indices must be unique to preserve "
+            "row alignment."
+        )
+
+    missing_indices = selected_df.index.difference(source_df.index)
+    if not missing_indices.empty:
+        raise KeyError(
+            "Cannot restore original categories; selected rows are missing "
+            f"from the source data: {missing_indices.tolist()[:10]}"
+        )
+
+    required_source_columns = [
+        "property_type",
+        "sector",
+        "agePossession",
+        "balcony",
+        "floorNum",
+        "luxury_score",
+    ]
+    missing_columns = [
+        column
+        for column in required_source_columns
+        if column not in source_df.columns
+    ]
+    if missing_columns:
+        raise KeyError(
+            "Missing source columns required to create v2 output: "
+            f"{missing_columns}"
+        )
+
+    # Align source rows to the selected output order before combining values.
+    original_rows = source_df.loc[selected_df.index]
+    v2_df = pd.DataFrame(index=selected_df.index)
+
+    # These are the original human-readable categories lost during ordinal
+    # encoding. Keeping them from the source avoids guessing inverse mappings.
+    v2_df["property_type"] = original_rows["property_type"]
+    v2_df["sector"] = original_rows["sector"]
+    v2_df["price"] = selected_df["price"]
+    v2_df["bedRoom"] = selected_df["bedRoom"]
+    v2_df["bathroom"] = selected_df["bathroom"]
+    v2_df["balcony"] = original_rows["balcony"]
+    v2_df["agePossession"] = original_rows["agePossession"]
+    v2_df["built_up_area"] = selected_df["built_up_area"]
+    v2_df["servant room"] = selected_df["servant room"]
+    v2_df["store room"] = selected_df["store room"]
+    v2_df["furnishing_type"] = selected_df["furnishing_type"]
+
+    # Recreate category labels with the same binning rules used for selection.
+    v2_df["luxury_category"] = original_rows["luxury_score"].apply(
+        categorize_luxury
+    )
+    v2_df["floor_category"] = original_rows["floorNum"].apply(categorize_floor)
+
+    logger.info(
+        "Created v2-style dataframe. Shape: %s; columns: %s",
+        v2_df.shape,
+        list(v2_df.columns),
+    )
+    return v2_df
+
+
+def save_data(
+    df: pd.DataFrame,
+    output_path: str,
+    output_dir: str,
+) -> None:
+    logger.debug("save_data function started")
+
+    if df is None:
+        raise ValueError("Cannot save data because the DataFrame is None.")
+
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        df.to_csv(output_path, index=False)
+        logger.debug("Data saved successfully at: %s", output_path)
+    except Exception:
+        logger.exception("Could not save DataFrame to %s", output_path)
+        raise
+
+
+def main(
+    data_path: str,
+    output_path: str,
+    output_dir: str,
+) -> None:
+    try:
+        logger.info("Main function execution started")
+
+        df = load_data(data_path=data_path)
+        logger.debug("Raw dataframe shape: %s", df.shape)
+        logger.debug("Raw dataframe columns: %s", list(df.columns))
+
+        selected_df = feature_selection(df=df)
+        v2_df = convert_to_v2_format(
+            selected_df=selected_df,
+            source_df=df,
+        )
+
+        save_data(
+            df=selected_df,
+            output_path=output_path,
+            output_dir=output_dir,
+        )
+
+        output_path_v2 = pathlib.Path(output_path).with_name(
+            f"{pathlib.Path(output_path).stem}_v2"
+            f"{pathlib.Path(output_path).suffix}"
+        )
+        save_data(
+            df=v2_df,
+            output_path=str(output_path_v2),
+            output_dir=output_dir,
+        )
+
+        logger.info("Pipeline completed successfully")
+    except Exception:
+        logger.exception("Pipeline failed")
+        raise
+
+
+if __name__ == "__main__":
+    current_file = pathlib.Path(__file__)
+    home_dir = current_file.parent.parent.parent
+
+    data_path = (
+        home_dir
+        / "data"
+        / "processed"
+        / "missing_value"
+        / "gurgaon_missingvalue_removed.csv"
+    )
+    output_dir = home_dir / "data" / "processed" / "feature_selection"
+    output_path = (
+        output_dir
+        / "gurgaon_properties_post_feature_selection.csv"
+    )
+
+
+    logger.info("Current file: %s", current_file)
+    logger.info("Home directory: %s", home_dir)
+    logger.debug("Data path: %s", data_path)
+    logger.debug("Output directory: %s", output_dir)
+    logger.debug("Output path: %s", output_path)
+
+    main(
+        data_path=str(data_path),
+        output_path=str(output_path),
+        output_dir=str(output_dir),
+    )
+
+===== src/features/3_feature_transformation.py =====
+import logging
+import os
+import pathlib
+import sys
+
+import numpy as np
+import pandas as pd
+
+
+# ---------------- Logging setup ----------------
+
+def setup_logging(level: int = logging.DEBUG) -> logging.Logger:
+    """
+    Configure logging for this pipeline stage.
+
+    Logging makes it easier to understand why a column was dropped or
+    transformed when a notebook or scheduled DVC run behaves unexpectedly.
+    """
+    logger = logging.getLogger("feature_transformation")
+    logger.setLevel(level)
+
+    if logger.handlers:
+        return logger
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(level)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+logger = setup_logging(logging.DEBUG)
+
+
+def load_data(data_path: str) -> pd.DataFrame:
+    """
+    Load the selected-feature CSV produced by the previous pipeline stage.
+
+    A missing file is reported as a clear pipeline error rather than silently
+    continuing with an empty or unrelated dataset.
+    """
+    logger.debug("Loading feature-selection data from: %s", data_path)
+
+    if not os.path.isfile(data_path):
+        logger.error("Input CSV file does not exist: %s", data_path)
+        raise FileNotFoundError(f"Input CSV file does not exist: {data_path}")
+
+    try:
+        df = pd.read_csv(data_path)
+        logger.info(
+            "Feature-selection data loaded successfully. Shape: %s",
+            df.shape,
+        )
+        return df
+    except Exception:
+        logger.exception("Failed to load feature-selection data: %s", data_path)
+        raise
+
+
+def normalize_age_possession(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Group detailed possession labels into notebook-style insight categories.
+
+    The original notebook grouped "New Property" and "Relatively New" together
+    as "new", and "Old Property" and "Moderately Old" together as "old".
+    This reduces sparse categories before one-hot encoding.
+    """
+    if "agePossession" not in df.columns:
+        return df
+
+    age_mapping = {
+        "Relatively New": "new",
+        "New Property": "new",
+        "Moderately Old": "old",
+        "Old Property": "old",
+        "Under Construction": "under construction",
+    }
+
+    df["agePossession"] = df["agePossession"].replace(age_mapping)
+    logger.debug(
+        "Normalized agePossession values: %s",
+        sorted(df["agePossession"].dropna().astype(str).unique().tolist()),
+    )
+    return df
+
+
+def encode_ordinal_text_categories(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Convert ordinal text fields into explicit numeric order.
+
+    Property type, furnishing level, and luxury level have meaningful ordering.
+    Sector and age possession are nominal, so they are one-hot encoded later.
+    """
+    ordinal_mappings = {
+        "property_type": {"flat": 0, "house": 1},
+        "luxury_category": {"Low": 0, "Medium": 1, "High": 2},
+        "furnishing_type": {0: 0, 1: 1, 2: 2},
+    }
+
+    for column, mapping in ordinal_mappings.items():
+        if column not in df.columns:
+            continue
+
+        if pd.api.types.is_object_dtype(df[column]) or pd.api.types.is_string_dtype(
+            df[column]
+        ):
+            df[column] = df[column].replace(mapping)
+
+    # If furnishing was not already numeric, convert the replacement safely.
+    if "furnishing_type" in df.columns:
+        df["furnishing_type"] = pd.to_numeric(
+            df["furnishing_type"],
+            errors="coerce",
+        )
+
+    logger.debug(
+        "Completed ordinal text-category conversion for available columns."
+    )
+    return df
+
+
+def feature_transformation(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Prepare the selected feature data for linear or tree-based models.
+
+    This stage follows the insights notebook:
+    1. Drop redundant columns identified during feature-selection analysis.
+    2. Normalize possession categories.
+    3. Encode remaining ordinal text fields.
+    4. One-hot encode nominal fields.
+    5. Log-transform price because property prices are right-skewed.
+    6. Standardize features so scale-sensitive models are not biased.
+
+    The returned CSV contains scaled feature columns and log_price.
+    """
+    if df is None:
+        raise ValueError("Cannot transform a None DataFrame.")
+
+    transformed_df = df.copy()
+
+    if "price" not in transformed_df.columns:
+        raise KeyError("Missing required target column: 'price'")
+
+    # These columns were identified as redundant or weaker by the notebook.
+    # Drop only columns that exist so this stage works with both raw and
+    # already-encoded feature-selection outputs.
+    redundant_columns = [
+        "store room",
+        "floor_category",
+        "balcony",
+        "pooja room",
+        "study room",
+        "others",
+    ]
+    columns_to_drop = [
+        column
+        for column in redundant_columns
+        if column in transformed_df.columns
+    ]
+
+    if columns_to_drop:
+        transformed_df.drop(columns=columns_to_drop, inplace=True)
+        logger.info(
+            "Dropped redundant/weak columns: %s",
+            columns_to_drop,
+        )
+
+    transformed_df = normalize_age_possession(transformed_df)
+    transformed_df = encode_ordinal_text_categories(transformed_df)
+
+    # One-hot encode only nominal text columns.
+    # drop_first=True follows the notebook and avoids a fully redundant
+    # baseline dummy column for each category.
+    nominal_columns = [
+        column
+        for column in ["sector", "agePossession"]
+        if column in transformed_df.columns
+        and (
+            pd.api.types.is_object_dtype(transformed_df[column])
+            or pd.api.types.is_string_dtype(transformed_df[column])
+        )
+    ]
+
+    if nominal_columns:
+        transformed_df = pd.get_dummies(
+            transformed_df,
+            columns=nominal_columns,
+            drop_first=True,
+        )
+        logger.info(
+            "One-hot encoded nominal columns: %s",
+            nominal_columns,
+        )
+
+    # Boolean dummy columns from pd.get_dummies should be numeric before
+    # StandardScaler-style processing.
+    dummy_columns = transformed_df.select_dtypes(include=["bool"]).columns
+    if len(dummy_columns) > 0:
+        transformed_df[dummy_columns] = (
+            transformed_df[dummy_columns].astype("float64")
+        )
+
+    # y = log(1 + price) matches np.log1p used in the notebook. Log
+    # transformation makes positive skew closer to a symmetric distribution.
+    if (transformed_df["price"] < 0).any():
+        raise ValueError("Price values must be non-negative before log1p.")
+
+    transformed_df["log_price"] = np.log1p(transformed_df["price"])
+    transformed_df.drop(columns=["price"], inplace=True)
+    logger.debug(
+        "Created log_price with np.log1p(price). "
+        "Log-price is used for model training."
+    )
+
+    # Separate the target before scaling. Standardizing the target would
+    # change the interpretation of errors and is not needed here.
+    feature_columns = [
+        column for column in transformed_df.columns if column != "log_price"
+    ]
+
+    for column in feature_columns:
+        transformed_df[column] = pd.to_numeric(
+            transformed_df[column],
+            errors="coerce",
+        )
+
+    missing_features = transformed_df[feature_columns].isna().sum()
+    missing_features = missing_features[missing_features > 0]
+    if len(missing_features) > 0:
+        logger.warning(
+            "Non-numeric or missing values remain in feature columns:\n%s",
+            missing_features,
+        )
+
+    # Standardization has the same result as sklearn.preprocessing.StandardScaler
+    # for population-standard-deviation scaling: z = (x - mean) / std(ddof=0).
+    # This pure-pandas implementation keeps the pipeline lightweight.
+    feature_means = transformed_df[feature_columns].mean()
+    feature_stds = transformed_df[feature_columns].std(ddof=0)
+
+    constant_columns = feature_stds[feature_stds == 0].index.tolist()
+    if constant_columns:
+        logger.info(
+            "Zero-variance columns left unchanged: %s",
+            constant_columns,
+        )
+
+    non_constant_columns = [
+        column for column in feature_columns if column not in constant_columns
+    ]
+
+    if non_constant_columns:
+        transformed_df[non_constant_columns] = (
+            transformed_df[non_constant_columns]
+            - feature_means[non_constant_columns]
+        ) / feature_stds[non_constant_columns]
+
+    # Keep constant columns numeric and at their original value. This avoids
+    # division by zero while preserving their presence for a stable schema.
+    transformed_df[constant_columns] = transformed_df[constant_columns].fillna(0)
+
+    logger.info(
+        "Feature transformation completed. Shape: %s",
+        transformed_df.shape,
+    )
+    logger.debug(
+        "Final transformed columns: %s",
+        list(transformed_df.columns),
+    )
+    return transformed_df
+
+
+def save_data(
+    df: pd.DataFrame,
+    output_path: str,
+    output_dir: str,
+) -> None:
+    """
+    Save the transformed data and create its output directory when needed.
+    """
+    logger.debug("save_data function started")
+
+    if df is None:
+        raise ValueError("Cannot save data because the DataFrame is None.")
+
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        df.to_csv(output_path, index=False)
+        logger.info("Transformed data saved successfully at: %s", output_path)
+    except Exception:
+        logger.exception("Could not save transformed DataFrame to %s", output_path)
+        raise
+
+
+def main(
+    data_path: str,
+    output_path: str,
+    output_dir: str,
+) -> None:
+    """
+    Execute the complete feature-transformation stage.
+    """
+    try:
+        logger.info("Feature-transformation main function started")
+
+        df = load_data(data_path=data_path)
+        transformed_df = feature_transformation(df=df)
+
+        save_data(
+            df=transformed_df,
+            output_path=output_path,
+            output_dir=output_dir,
+        )
+
+        logger.info("Feature-transformation pipeline completed successfully")
+    except Exception:
+        logger.exception("Feature-transformation pipeline failed")
+        raise
+
+
+if __name__ == "__main__":
+    current_file = pathlib.Path(__file__)
+    home_dir = current_file.parent.parent.parent
+
+    primary_input = (
+        home_dir
+        / "data"
+        / "processed"
+        / "feature_selection"
+        / "gurgaon_properties_post_feature_selection.csv"
+    )
+
+    # The fallback keeps this stage usable while the feature-selection stage
+    # is being installed or regenerated in environments without scikit-learn.
+    # DVC should use the primary input once the 8-feature-selection stage exists.
+    legacy_input = (
+        home_dir
+        / "data"
+        / "processed"
+        / "feature_transformation"
+        / "gurgaon_properties_post_feature_selection.csv"
+    )
+
+    data_path = primary_input if primary_input.is_file() else legacy_input
+    output_dir = home_dir / "data" / "processed" / "feature_transformation"
+    output_path = output_dir / "gurgaon_properties_transformed.csv"
+
+    if data_path == legacy_input:
+        logger.warning(
+            "Primary feature-selection CSV was not found. "
+            "Temporarily using notebook-era fallback: %s",
+            legacy_input,
+        )
+
+    logger.info("Current file: %s", current_file)
+    logger.info("Home directory: %s", home_dir)
+    logger.debug("Input data path: %s", data_path)
+    logger.debug("Output directory: %s", output_dir)
+    logger.debug("Output path: %s", output_path)
+
+    main(
+        data_path=str(data_path),
+        output_path=str(output_path),
+        output_dir=str(output_dir),
+    )
+
+===== src/models/train_model.py =====
+import json
+import logging
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, Tuple
+
+import joblib
+import pandas as pd
+import yaml
+from dvclive import Live
+
+from sklearn.compose import ColumnTransformer
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score,
+)
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
+
+from category_encoders import TargetEncoder
+from xgboost import XGBRegressor
+
+
+# ---------------- Logging setup ----------------
+
+LOGGER_NAME = "model_building"
+
+
+def setup_logging(level: int = logging.INFO) -> logging.Logger:
+    """Configure console logging for the model-building stage."""
+    logger = logging.getLogger(LOGGER_NAME)
+    logger.setLevel(level)
+
+    if logger.handlers:
+        return logger
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(level)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+logger = setup_logging(logging.INFO)
+
+
+# ---------------- Configuration ----------------
+
+NUMERIC_COLUMNS = [
+    "bedRoom",
+    "bathroom",
+    "built_up_area",
+    "servant room",
+    "store room",
+]
+
+ORDINAL_COLUMNS = [
+    "property_type",
+    "balcony",
+    "furnishing_type",
+    "luxury_category",
+    "floor_category",
+]
+
+ONE_HOT_COLUMNS = ["agePossession"]
+
+TARGET_ENCODING_COLUMNS = ["sector"]
+
+
+# ---------------- Data functions ----------------
+
+def validate_dataframe(
+    df: pd.DataFrame,
+    target_column: str,
+    source_name: str,
+) -> None:
+    """Validate that the training DataFrame is usable for regression."""
+    if df.empty:
+        raise ValueError(f"{source_name} is empty")
+
+    if target_column not in df.columns:
+        raise KeyError(
+            f"Target column '{target_column}' is missing from {source_name}"
+        )
+
+    required_feature_columns = (
+        NUMERIC_COLUMNS
+        + ORDINAL_COLUMNS
+        + ONE_HOT_COLUMNS
+        + TARGET_ENCODING_COLUMNS
+    )
+
+    missing_columns = [
+        column for column in required_feature_columns if column not in df.columns
+    ]
+
+    if missing_columns:
+        raise KeyError(
+            f"Missing required feature columns in {source_name}: {missing_columns}"
+        )
+
+    if df[target_column].isna().any():
+        raise ValueError(f"Target column '{target_column}' contains missing values")
+
+    if not pd.api.types.is_numeric_dtype(df[target_column]):
+        raise TypeError(
+            f"Target column '{target_column}' must be numeric. "
+            f"Found dtype: {df[target_column].dtype}"
+        )
+
+
+def load_training_data(
+    data_path: str,
+    target_column: str,
+) -> Tuple[pd.DataFrame, pd.Series]:
+    """Load one complete training dataframe and split it into features and target."""
+    logger.debug("Starting training data loading")
+    logger.debug("Data path: %s", data_path)
+
+    try:
+        if not os.path.isfile(data_path):
+            logger.error("Input file does not exist: %s", data_path)
+            raise FileNotFoundError(f"Input file does not exist: {data_path}")
+
+        df = pd.read_csv(data_path)
+        logger.debug("Training dataframe loaded. Shape: %s", df.shape)
+
+        validate_dataframe(
+            df=df,
+            target_column=target_column,
+            source_name="training dataframe",
+        )
+
+        y_train = df[target_column].copy()
+        x_train = df.drop(columns=[target_column])
+
+        logger.info("Training data loaded and validated successfully")
+        return x_train, y_train
+
+    except Exception:
+        logger.exception("Failed to load or validate training data")
+        raise
+
+
+def create_train_validation_split(
+    x_train: pd.DataFrame,
+    y_train: pd.Series,
+    validation_size: float,
+    random_state: int,
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    """Create a validation split for model evaluation."""
+    if not 0 < validation_size < 1:
+        raise ValueError(
+            f"validation_size must be between 0 and 1. Received: {validation_size}"
+        )
+
+    x_fit, x_validation, y_fit, y_validation = train_test_split(
+        x_train,
+        y_train,
+        test_size=validation_size,
+        random_state=random_state,
+    )
+
+    logger.debug(
+        "Created train/validation split. Train: %s, Validation: %s",
+        x_fit.shape,
+        x_validation.shape,
+    )
+
+    return x_fit, x_validation, y_fit, y_validation
+
+
+# ---------------- Model functions ----------------
+
+def build_preprocessor() -> ColumnTransformer:
+    """Build the preprocessing transformer for raw model features."""
+    preprocessor = ColumnTransformer(
+        transformers=[
+            (
+                "numeric",
+                StandardScaler(),
+                NUMERIC_COLUMNS,
+            ),
+            (
+                "ordinal",
+                OrdinalEncoder(
+                    handle_unknown="use_encoded_value",
+                    unknown_value=-1,
+                ),
+                ORDINAL_COLUMNS,
+            ),
+            (
+                "age_one_hot",
+                OneHotEncoder(
+                    drop="first",
+                    sparse_output=False,
+                    handle_unknown="ignore",
+                ),
+                ONE_HOT_COLUMNS,
+            ),
+            (
+                "sector_target_encoding",
+                TargetEncoder(),
+                TARGET_ENCODING_COLUMNS,
+            ),
+        ],
+        remainder="passthrough",
+        verbose_feature_names_out=False,
+    )
+
+    return preprocessor
+
+
+def build_pipeline(model_params: Dict[str, Any]) -> Pipeline:
+    """Build an unfitted preprocessing and XGBoost regression pipeline."""
+    preprocessor = build_preprocessor()
+
+    pipeline = Pipeline(
+        steps=[
+            ("preprocessor", preprocessor),
+            ("regressor", XGBRegressor(**model_params)),
+        ]
+    )
+
+    return pipeline
+
+
+def evaluate_model(
+    pipeline: Pipeline,
+    x_validation: pd.DataFrame,
+    y_validation: pd.Series,
+) -> Dict[str, float]:
+    """Calculate regression metrics on the validation set."""
+    predictions = pipeline.predict(x_validation)
+
+    mae = mean_absolute_error(y_validation, predictions)
+    mse = mean_squared_error(y_validation, predictions)
+    rmse = mse ** 0.5
+    r2 = r2_score(y_validation, predictions)
+
+    metrics = {
+        "validation_mae": mae,
+        "validation_mse": mse,
+        "validation_rmse": rmse,
+        "validation_r2": r2,
+    }
+
+    logger.info("Validation metrics: %s", metrics)
+
+    return metrics
+
+
+def train_model(
+    x_train: pd.DataFrame,
+    y_train: pd.Series,
+    model_params: Dict[str, Any],
+    validation_size: float,
+    random_state: int,
+) -> Tuple[Pipeline, Dict[str, float]]:
+    """Train, validate, and refit the final XGBoost regression pipeline."""
+    logger.info("Starting XGBoost regression model training")
+
+    try:
+        x_fit, x_validation, y_fit, y_validation = create_train_validation_split(
+            x_train=x_train,
+            y_train=y_train,
+            validation_size=validation_size,
+            random_state=random_state,
+        )
+
+        validation_pipeline = build_pipeline(model_params=model_params)
+
+        logger.debug("Fitting validation pipeline")
+        validation_pipeline.fit(x_fit, y_fit)
+
+        validation_metrics = evaluate_model(
+            pipeline=validation_pipeline,
+            x_validation=x_validation,
+            y_validation=y_validation,
+        )
+
+        # Refit on the complete training dataset after validation.
+        final_pipeline = build_pipeline(model_params=model_params)
+
+        logger.debug("Refitting final pipeline on the full training dataset")
+        final_pipeline.fit(x_train, y_train)
+
+        logger.info("XGBoost regression model training completed successfully")
+
+        return final_pipeline, validation_metrics
+
+    except Exception:
+        logger.exception("Failed during model training")
+        raise
+
+
+# ---------------- Artifact functions ----------------
+
+def save_artifacts(
+    pipeline: Pipeline,
+    validation_metrics: Dict[str, float],
+    model_params: Dict[str, Any],
+    target_column: str,
+    output_dir: str,
+) -> Dict[str, str]:
+    """Save the fitted pipeline, preprocessor, and model metadata."""
+    logger.debug("Starting artifact saving process")
+    logger.debug("Model output directory: %s", output_dir)
+
+    if pipeline is None:
+        raise ValueError("Cannot save artifacts because the pipeline is None")
+
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        logger.debug("Ensured model output directory exists: %s", output_dir)
+
+        pipeline_path = os.path.join(output_dir, "pipeline.pkl")
+        preprocessor_path = os.path.join(output_dir, "preprocessor.pkl")
+        metadata_path = os.path.join(output_dir, "model_metadata.json")
+
+        joblib.dump(pipeline, pipeline_path)
+        logger.info("Fitted pipeline saved successfully: %s", pipeline_path)
+
+        fitted_preprocessor = pipeline.named_steps["preprocessor"]
+        joblib.dump(fitted_preprocessor, preprocessor_path)
+        logger.info("Fitted preprocessor saved successfully: %s", preprocessor_path)
+
+        metadata = {
+            "target_column": target_column,
+            "model_type": "XGBRegressor",
+            "pipeline_steps": [step[0] for step in pipeline.steps],
+            "numeric_columns": NUMERIC_COLUMNS,
+            "ordinal_columns": ORDINAL_COLUMNS,
+            "one_hot_columns": ONE_HOT_COLUMNS,
+            "target_encoding_columns": TARGET_ENCODING_COLUMNS,
+            "model_params": model_params,
+            "validation_metrics": validation_metrics,
+            "artifacts": {
+                "pipeline": pipeline_path,
+                "preprocessor": preprocessor_path,
+            },
+        }
+
+        with open(metadata_path, "w", encoding="utf-8") as metadata_file:
+            json.dump(metadata, metadata_file, indent=4, default=str)
+
+        logger.info("Model metadata saved successfully: %s", metadata_path)
+
+        artifact_paths = {
+            "pipeline": pipeline_path,
+            "preprocessor": preprocessor_path,
+            "metadata": metadata_path,
+        }
+
+        logger.info("All model artifacts saved successfully")
+        return artifact_paths
+
+    except Exception:
+        logger.exception("Failed to save model artifacts")
+        raise
+
+
+# ---------------- Pipeline ----------------
+
+def main(
+    data_path: str,
+    params_path: str,
+    output_dir: str,
+) -> None:
+    """Run the complete model-building pipeline."""
+    logger.info("Starting model-building pipeline")
+
+    try:
+        with open(params_path, "r", encoding="utf-8") as params_file:
+            params = yaml.safe_load(params_file)
+
+        logger.debug("Loaded YAML configuration: %s", params)
+
+        model_building_params = params["model_building"]
+
+        target_column = model_building_params["target_column"]
+        validation_size = model_building_params["validation_size"]
+        random_state = model_building_params["random_state"]
+        model_params = model_building_params["xgboost"]
+
+        x_train, y_train = load_training_data(
+            data_path=data_path,
+            target_column=target_column,
+        )
+
+        with Live(save_dvc_exp=True) as live:
+            live.log_param("target_column", target_column)
+            live.log_param("validation_size", validation_size)
+            live.log_param("random_state", random_state)
+            live.log_param("n_training_rows", x_train.shape[0])
+            live.log_param("n_features", x_train.shape[1])
+
+            for parameter_name, parameter_value in model_params.items():
+                live.log_param(f"xgboost_{parameter_name}", parameter_value)
+
+            pipeline, validation_metrics = train_model(
+                x_train=x_train,
+                y_train=y_train,
+                model_params=model_params,
+                validation_size=validation_size,
+                random_state=random_state,
+            )
+
+            for metric_name, metric_value in validation_metrics.items():
+                live.log_metric(metric_name, metric_value)
+
+            artifact_paths = save_artifacts(
+                pipeline=pipeline,
+                validation_metrics=validation_metrics,
+                model_params=model_params,
+                target_column=target_column,
+                output_dir=output_dir,
+            )
+
+            live.log_artifact(artifact_paths["pipeline"], name="pipeline")
+            live.log_artifact(artifact_paths["preprocessor"], name="preprocessor")
+            live.log_artifact(artifact_paths["metadata"], name="model_metadata")
+
+        logger.info("Model-building pipeline completed successfully")
+
+    except FileNotFoundError:
+        logger.exception("Required file or directory was not found")
+        raise
+
+    except KeyError as error:
+        logger.exception(
+            "Missing required configuration key in params.yaml: %s", error
+        )
+        raise
+
+    except Exception:
+        logger.exception("Unexpected error occurred during model building")
+        raise
+
+
+if __name__ == "__main__":
+    current_file = Path(__file__)
+    home_dir = current_file.parent.parent.parent
+
+    model_dir = home_dir / "model"
+
+    data_path = (
+        home_dir
+        / "data"
+        / "processed"
+        / "feature_selection"
+        / "gurgaon_properties_post_feature_selection_v2.csv"
+    )
+
+    params_path = home_dir / "params.yaml"
+
+    logger.debug("Project home directory: %s", home_dir)
+    logger.debug("YAML configuration path: %s", params_path)
+    logger.debug("Training dataframe path: %s", data_path)
+    logger.debug("Model output directory: %s", model_dir)
+
+    try:
+        main(
+            data_path=str(data_path),
+            params_path=str(params_path),
+            output_dir=str(model_dir),
+        )
+
+        print("Model training completed successfully")
+
+    except Exception:
+        logger.exception("Model-building pipeline failed")
+        sys.exit(1)
+===== src/models/predict_model.py =====
+import argparse
+import hashlib
+import json
+import logging
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+import dagshub
+import joblib
+import mlflow
+import mlflow.sklearn
+import numpy as np
+import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+
+# ---------------- Logging setup ----------------
+
+LOGGER_NAME = "predict_model"
+
+
+def setup_logging(level: int = logging.INFO) -> logging.Logger:
+    """Configure console logging for the prediction stage."""
+    logger = logging.getLogger(LOGGER_NAME)
+    logger.setLevel(level)
+
+    if logger.handlers:
+        return logger
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(level)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+logger = setup_logging(logging.INFO)
+
+
+# ---------------- MLflow configuration ----------------
+
+MLFLOW_EXPERIMENT_NAME = "dvc-pipeline"
+
+
+def configure_mlflow() -> None:
+    """Initialize DagsHub and configure the MLflow tracking server."""
+    try:
+
+        dagshub_token = os.getenv("DAGSHUB_PAT")
+        if not dagshub_token:
+            raise EnvironmentError("DAGSHUB_PAT environment variable is not set")
+
+        os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_token
+        os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
+
+        dagshub_url = "https://dagshub.com"
+        repo_owner = "jubito27"
+        repo_name = "gurgaon-estate"
+        # Set up MLflow tracking URI
+        mlflow.set_tracking_uri(f'{dagshub_url}/{repo_owner}/{repo_name}.mlflow')
+        mlflow.set_experiment(MLFLOW_EXPERIMENT_NAME)
+
+        logger.info("MLflow tracking configured successfully")
+        logger.debug("MLflow tracking URI: %s", mlflow.get_tracking_uri())
+
+    except Exception as error:
+        logger.exception("Failed to configure MLflow tracking")
+        raise RuntimeError(f"Failed to configure MLflow tracking: {error}") from error
+
+# ---------------- Utility functions ----------------
+
+def calculate_file_sha256(file_path: str) -> str:
+    """Calculate the SHA-256 hash of a file for data lineage."""
+    sha256_hash = hashlib.sha256()
+
+    with open(file_path, "rb") as file:
+        for chunk in iter(lambda: file.read(8192), b""):
+            sha256_hash.update(chunk)
+
+    return sha256_hash.hexdigest()
+
+
+def validate_input_data(
+    df: pd.DataFrame,
+    required_columns: list[str],
+    source_name: str,
+) -> None:
+    """Validate that the prediction input contains required columns."""
+    if df.empty:
+        raise ValueError(f"{source_name} is empty")
+
+    missing_columns = [
+        column for column in required_columns if column not in df.columns
+    ]
+
+    if missing_columns:
+        raise KeyError(
+            f"Missing required columns in {source_name}: {missing_columns}"
+        )
+
+
+def load_model_metadata(metadata_path: str) -> Dict[str, Any]:
+    """Load model metadata created during model building."""
+    if not os.path.isfile(metadata_path):
+        raise FileNotFoundError(f"Model metadata file does not exist: {metadata_path}")
+
+    with open(metadata_path, "r", encoding="utf-8") as metadata_file:
+        metadata = json.load(metadata_file)
+
+    logger.debug("Loaded model metadata: %s", metadata)
+    return metadata
+
+
+def load_pipeline(pipeline_path: str):
+    """Load the complete fitted preprocessing and prediction pipeline."""
+    if not os.path.isfile(pipeline_path):
+        raise FileNotFoundError(f"Pipeline file does not exist: {pipeline_path}")
+
+    pipeline = joblib.load(pipeline_path)
+
+    if pipeline is None:
+        raise ValueError(f"Loaded pipeline is None: {pipeline_path}")
+
+    logger.info("Prediction pipeline loaded successfully: %s", pipeline_path)
+    return pipeline
+
+
+# ---------------- Prediction functions ----------------
+
+def make_predictions(
+    pipeline,
+    input_df: pd.DataFrame,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Generate log-price predictions and convert them to original price."""
+    logger.debug("Generating predictions for %d rows", input_df.shape[0])
+
+    predicted_log_price = pipeline.predict(input_df)
+    predicted_price = np.expm1(predicted_log_price)
+
+    # Prevent invalid negative property prices.
+    predicted_price = np.maximum(predicted_price, 0)
+
+    logger.debug("Prediction generation completed")
+    return predicted_log_price, predicted_price
+
+
+def calculate_metrics(
+    actual_price: np.ndarray,
+    predicted_price: np.ndarray,
+) -> Dict[str, float]:
+    """Calculate regression metrics when actual prices are available."""
+    mae = mean_absolute_error(actual_price, predicted_price)
+    mse = mean_squared_error(actual_price, predicted_price)
+    rmse = mse ** 0.5
+    r2 = r2_score(actual_price, predicted_price)
+
+    metrics = {
+        "prediction_mae": mae,
+        "prediction_mse": mse,
+        "prediction_rmse": rmse,
+        "prediction_r2": r2,
+    }
+
+    logger.info("Prediction metrics: %s", metrics)
+    return metrics
+
+
+# ---------------- MLflow tracking ----------------
+
+def track_prediction_run(
+    pipeline_path: str,
+    preprocessor_path: str,
+    metadata_path: str,
+    input_path: str,
+    predictions_path: str,
+    input_df: pd.DataFrame,
+    predictions_df: pd.DataFrame,
+    predicted_log_price: np.ndarray,
+    predicted_price: np.ndarray,
+    model_metadata: Dict[str, Any],
+    model_version: Optional[str],
+    environment: str,
+) -> str:
+    """Track all prediction inputs, outputs, artifacts, and metrics in MLflow."""
+    feature_df = input_df.drop(columns=["price"], errors="ignore")
+    input_file_hash = calculate_file_sha256(input_path)
+    pipeline_file_hash = calculate_file_sha256(pipeline_path)
+
+    run_name = (
+        f"prediction_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+    )
+
+    with mlflow.start_run(run_name=run_name) as run:
+        run_id = run.info.run_id
+
+        mlflow.set_tags(
+            {
+                "project": "gurgaon_estate",
+                "stage": "prediction",
+                "environment": environment,
+                "model_type": model_metadata.get("model_type", "XGBRegressor"),
+                "pipeline_type": "preprocessor+xgboost",
+                "model_version": model_version or "local_pipeline",
+                "input_file_sha256": input_file_hash,
+                "pipeline_file_sha256": pipeline_file_hash,
+            }
+        )
+
+        mlflow.log_params(
+            {
+                "input_path": input_path,
+                "predictions_path": predictions_path,
+                "pipeline_path": pipeline_path,
+                "preprocessor_path": preprocessor_path,
+                "metadata_path": metadata_path,
+                "n_prediction_rows": input_df.shape[0],
+                "n_input_features": feature_df.shape[1],
+                "target_transformation": "log1p",
+                "prediction_transformation": "expm1",
+                "model_version": model_version or "local_pipeline",
+                "environment": environment,
+            }
+        )
+
+        # Log evaluation metrics only if actual prices are available.
+        if "price" in input_df.columns:
+            metrics = calculate_metrics(
+                actual_price=input_df["price"].to_numpy(),
+                predicted_price=predicted_price,
+            )
+
+            mlflow.log_metrics(metrics)
+
+        # Log the input data used for prediction.
+        mlflow.log_artifact(
+            input_path,
+            artifact_path="prediction_inputs",
+        )
+
+        # Log generated predictions.
+        mlflow.log_artifact(
+            predictions_path,
+            artifact_path="prediction_outputs",
+        )
+
+        # Log model metadata for lineage and reproducibility.
+        mlflow.log_artifact(
+            metadata_path,
+            artifact_path="model_metadata",
+        )
+
+        # Log the exact prediction source code used for this run.
+        mlflow.log_artifact(
+            __file__,
+            artifact_path="source_code",
+        )
+
+        # Log copies of the local model artifacts for complete traceability.
+        mlflow.log_artifact(
+            pipeline_path,
+            artifact_path="model_artifacts",
+        )
+
+        mlflow.log_artifact(
+            preprocessor_path,
+            artifact_path="model_artifacts",
+        )
+
+        # Log the complete pipeline as an MLflow model.
+        input_example = feature_df.head(5)
+        output_example = predicted_log_price[:5]
+
+        signature = mlflow.models.infer_signature(
+            model_input=input_example,
+            model_output=output_example,
+        )
+
+        model_info = mlflow.sklearn.log_model(
+            sk_model=joblib.load(pipeline_path),
+            name="real_estate_prediction_pipeline",
+            signature=signature,
+            input_example=input_example,
+            serialization_format="cloudpickle",
+        )
+
+        mlflow.log_param("logged_model_uri", model_info.model_uri)
+
+        logger.info("MLflow prediction run completed successfully")
+        logger.info("MLflow run ID: %s", run_id)
+        logger.info("Logged model URI: %s", model_info.model_uri)
+
+        return run_id
+
+
+# ---------------- Main pipeline ----------------
+
+def predict_model(
+    input_path: str,
+    output_path: str,
+    output_dir: str,
+    model_dir: str,
+    model_version: Optional[str] = None,
+    environment: str = "development",
+) -> pd.DataFrame:
+    """Load the saved pipeline, generate predictions, and track the run."""
+    logger.info("Starting prediction pipeline")
+
+    pipeline_path = os.path.join(model_dir, "pipeline.pkl")
+    preprocessor_path = os.path.join(model_dir, "preprocessor.pkl")
+    metadata_path = os.path.join(model_dir, "model_metadata.json")
+
+    if not os.path.isfile(input_path):
+        raise FileNotFoundError(f"Prediction input file does not exist: {input_path}")
+
+    if not os.path.isfile(pipeline_path):
+        raise FileNotFoundError(f"Pipeline file does not exist: {pipeline_path}")
+
+    if not os.path.isfile(preprocessor_path):
+        raise FileNotFoundError(
+            f"Preprocessor file does not exist: {preprocessor_path}"
+        )
+
+    if not os.path.isfile(metadata_path):
+        raise FileNotFoundError(
+            f"Model metadata file does not exist: {metadata_path}"
+        )
+
+    os.makedirs(output_dir, exist_ok=True)
+
+    input_df = pd.read_csv(input_path)
+
+    model_metadata = load_model_metadata(metadata_path=metadata_path)
+
+    required_columns = (
+        model_metadata.get("numeric_columns", [])
+        + model_metadata.get("ordinal_columns", [])
+        + model_metadata.get("one_hot_columns", [])
+        + model_metadata.get("target_encoding_columns", [])
+    )
+
+    validate_input_data(
+        df=input_df,
+        required_columns=required_columns,
+        source_name="prediction input data",
+    )
+
+    pipeline = load_pipeline(pipeline_path=pipeline_path)
+    feature_df = input_df.drop(columns=["price"], errors="ignore")
+
+    predicted_log_price, predicted_price = make_predictions(
+        pipeline=pipeline,
+        input_df=feature_df,
+    )
+
+    predictions_df = input_df.copy()
+    predictions_df["predicted_log_price"] = predicted_log_price
+    predictions_df["predicted_price"] = predicted_price
+
+    predictions_df.to_csv(output_path, index=False)
+
+    logger.info("Predictions saved successfully: %s", output_path)
+    logger.debug("Prediction output shape: %s", predictions_df.shape)
+
+    run_id = track_prediction_run(
+        pipeline_path=pipeline_path,
+        preprocessor_path=preprocessor_path,
+        metadata_path=metadata_path,
+        input_path=input_path,
+        predictions_path=output_path,
+        input_df=input_df,
+        predictions_df=predictions_df,
+        predicted_log_price=predicted_log_price,
+        predicted_price=predicted_price,
+        model_metadata=model_metadata,
+        model_version=model_version,
+        environment=environment,
+    )
+
+    predictions_df["mlflow_run_id"] = run_id
+
+    # Save the final output again so each prediction row contains its run ID.
+    predictions_df.to_csv(output_path, index=False)
+
+    logger.info("Prediction pipeline completed successfully")
+    return predictions_df
+
+
+# ---------------- CLI entry point ----------------
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate real-estate price predictions and track them in MLflow."
+    )
+
+    parser.add_argument(
+        "--input-path",
+        required=True,
+        help="Path to the CSV file containing prediction features.",
+    )
+
+    parser.add_argument(
+        "--output-path",
+        required=True,
+        help="Path where prediction results will be saved.",
+    )
+
+    parser.add_argument(
+        "--output-dir",
+        required=True,
+        help="Directory where prediction output files will be stored.",
+    )
+
+    parser.add_argument(
+        "--model-dir",
+        required=True,
+        help="Directory containing pipeline.pkl, preprocessor.pkl, and model_metadata.json.",
+    )
+
+    parser.add_argument(
+        "--model-version",
+        default=None,
+        help="Optional MLflow model version or alias used for prediction.",
+    )
+
+    parser.add_argument(
+        "--environment",
+        default="development",
+        choices=["development", "staging", "production"],
+        help="Deployment environment associated with this prediction run.",
+    )
+
+    return parser.parse_args()
+
+
+if __name__ == "__main__":
+    args = parse_arguments()
+
+    try:
+        configure_mlflow()
+
+        predictions = predict_model(
+            input_path=args.input_path,
+            output_path=args.output_path,
+            output_dir=args.output_dir,
+            model_dir=args.model_dir,
+            model_version=args.model_version,
+            environment=args.environment,
+        )
+
+        print(
+            f"Prediction completed successfully. "
+            f"Generated {len(predictions)} predictions."
+        )
+
+    except Exception:
+        logger.exception("Prediction pipeline failed")
+        sys.exit(1)
+
+===== src/models/recommendation.py =====
+import ast
+import logging
+import os
+import pathlib
+import re
+import sys
+from typing import Any
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.preprocessing import StandardScaler
+
+
+# ---------------- Logging setup ----------------
+
+def setup_logging(level: int = logging.DEBUG) -> logging.Logger:
+    """Configure console logging for the property-recommendation stage."""
+    logger = logging.getLogger("property_recommendation")
+    logger.setLevel(level)
+
+    if logger.handlers:
+        return logger
+
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(level)
+
+    formatter = logging.Formatter(
+        fmt="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    console_handler.setFormatter(formatter)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+logger = setup_logging(logging.DEBUG)
+
+UNIT_CONFIGURATIONS = (
+    "1 BHK",
+    "2 BHK",
+    "3 BHK",
+    "4 BHK",
+    "5 BHK",
+    "6 BHK",
+    "1 RK",
+    "Land",
+)
+
+SIMILARITY_WEIGHTS = {
+    "facilities": 30,
+    "property_details": 20,
+    "location": 8,
+}
+
+REQUIRED_COLUMNS = (
+    "PropertyName",
+    "TopFacilities",
+    "PriceDetails",
+    "LocationAdvantages",
+)
+
+
+def load_data(data_path: str) -> pd.DataFrame:
+    """Load apartment metadata and validate columns used by the notebook."""
+    logger.debug("Loading apartment metadata from: %s", data_path)
+
+    if not os.path.isfile(data_path):
+        raise FileNotFoundError(f"Input CSV file does not exist: {data_path}")
+
+    try:
+        df = pd.read_csv(data_path)
+    except Exception:
+        logger.exception("Failed to load apartment metadata: %s", data_path)
+        raise
+
+    missing_columns = [
+        column for column in REQUIRED_COLUMNS if column not in df.columns
+    ]
+    if missing_columns:
+        raise KeyError(
+            f"Missing required apartment metadata columns: {missing_columns}"
+        )
+
+    # The source CSV contains a repeated header row at index 22; the notebook
+    # removed it with drop(22). Filter by content so this remains safe if rows
+    # are reordered in a later version of the input.
+    property_names = df["PropertyName"].fillna("").astype(str).str.strip()
+    repeated_header_mask = property_names.str.casefold().eq("propertyname")
+    repeated_header_count = int(repeated_header_mask.sum())
+    if repeated_header_count:
+        df = df.loc[~repeated_header_mask].copy()
+        logger.info("Removed %d repeated header row(s)", repeated_header_count)
+
+    df["PropertyName"] = df["PropertyName"].astype(str).str.strip()
+    df = df.loc[df["PropertyName"].ne("")].copy()
+
+    if df.empty:
+        raise ValueError("No valid property records remain in the input CSV")
+
+    duplicate_names = df.loc[
+        df["PropertyName"].duplicated(keep=False),
+        "PropertyName",
+    ].unique()
+    if len(duplicate_names):
+        raise ValueError(
+            "PropertyName values must be unique to map recommendations "
+            f"unambiguously. Duplicates: {duplicate_names[:10].tolist()}"
+        )
+
+    df.reset_index(drop=True, inplace=True)
+    logger.info("Apartment metadata loaded. Shape: %s", df.shape)
+    return df
+
+
+def parse_literal_mapping(value: Any) -> dict[str, Any]:
+    """Parse a Python-literal or JSON-like string into a dictionary."""
+    if isinstance(value, dict):
+        return value
+
+    if not isinstance(value, str) or not value.strip():
+        return {}
+
+    try:
+        parsed = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        return {}
+
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def parse_facility_list(value: Any) -> list[str]:
+    """Read facilities from the list-like CSV field used by the notebook."""
+    if isinstance(value, (list, tuple, set)):
+        return [str(item).strip() for item in value if str(item).strip()]
+
+    if not isinstance(value, str) or not value.strip():
+        return []
+
+    try:
+        parsed = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        parsed = None
+
+    if isinstance(parsed, (list, tuple, set)):
+        return [str(item).strip() for item in parsed if str(item).strip()]
+
+    # Preserve the notebook's simple quoted-item parsing for malformed but
+    # recoverable strings without executing arbitrary input.
+    return [
+        item.strip()
+        for item in re.findall(r"'(.*?)'", value)
+        if item.strip()
+    ]
+
+
+def parse_area_range(value: Any) -> tuple[float | None, float | None]:
+    """Extract low/high area values from an area string."""
+    if not isinstance(value, str):
+        return None, None
+
+    numbers = re.findall(r"\d[\d,]*(?:\.\d+)?", value)
+    if not numbers:
+        return None, None
+
+    parsed_numbers = [
+        float(number.replace(",", ""))
+        for number in numbers[:2]
+    ]
+    if len(parsed_numbers) == 1:
+        return parsed_numbers[0], parsed_numbers[0]
+    return parsed_numbers[0], parsed_numbers[1]
+
+
+def parse_price_value(value: str, inherited_unit: str) -> float | None:
+    """Convert one price endpoint to crore rupees."""
+    match = re.search(
+        r"(\d[\d,]*(?:\.\d+)?)\s*(crores?|cr|lakhs?|l)?",
+        value,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return None
+
+    amount = float(match.group(1).replace(",", ""))
+    unit = (match.group(2) or inherited_unit).casefold()
+    if unit.startswith("l"):
+        amount /= 100
+    return amount
+
+
+def parse_price_range(value: Any) -> tuple[float | None, float | None]:
+    """Extract low/high prices and normalize both values to crore rupees."""
+    if not isinstance(value, str) or not value.strip():
+        return None, None
+
+    # A range's unit is sometimes written only on its final endpoint.
+    unit_matches = re.findall(
+        r"\b(crores?|cr|lakhs?|l)\b",
+        value,
+        flags=re.IGNORECASE,
+    )
+    inherited_unit = unit_matches[-1] if unit_matches else ""
+    endpoints = re.split(r"\s*-\s*", value.strip(), maxsplit=1)
+
+    low = parse_price_value(endpoints[0], inherited_unit)
+    high = (
+        parse_price_value(endpoints[1], inherited_unit)
+        if len(endpoints) == 2
+        else low
+    )
+    return low, high
+
+
+def extract_property_details(price_details: Any) -> dict[str, Any]:
+    """Parse per-unit type, area, and price features from PriceDetails."""
+    detail_map = parse_literal_mapping(price_details)
+    extracted: dict[str, Any] = {}
+
+    for configuration, details in detail_map.items():
+        if not isinstance(details, dict):
+            continue
+
+        extracted[f"building type_{configuration}"] = details.get(
+            "building_type"
+        )
+        area_low, area_high = parse_area_range(details.get("area"))
+        price_low, price_high = parse_price_range(details.get("price-range"))
+
+        extracted[f"area low {configuration}"] = area_low
+        extracted[f"area high {configuration}"] = area_high
+        extracted[f"price low {configuration}"] = price_low
+        extracted[f"price high {configuration}"] = price_high
+
+    return extracted
+
+
+def build_property_detail_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Build and standardize per-unit property-detail features."""
+    detail_records = []
+
+    for row in df.itertuples(index=False):
+        price_details = getattr(row, "PriceDetails")
+        parsed_details = extract_property_details(price_details)
+        detail_record: dict[str, Any] = {"PropertyName": row.PropertyName}
+
+        for configuration in UNIT_CONFIGURATIONS:
+            detail_record[
+                f"building type_{configuration}"
+            ] = parsed_details.get(f"building type_{configuration}")
+            detail_record[f"area low {configuration}"] = parsed_details.get(
+                f"area low {configuration}"
+            )
+            detail_record[f"area high {configuration}"] = parsed_details.get(
+                f"area high {configuration}"
+            )
+            detail_record[f"price low {configuration}"] = parsed_details.get(
+                f"price low {configuration}"
+            )
+            detail_record[f"price high {configuration}"] = parsed_details.get(
+                f"price high {configuration}"
+            )
+
+        detail_records.append(detail_record)
+
+    details_df = pd.DataFrame(detail_records).set_index("PropertyName")
+    categorical_columns = details_df.select_dtypes(
+        include=["object", "category"]
+    ).columns.tolist()
+    encoded_df = pd.get_dummies(
+        details_df,
+        columns=categorical_columns,
+        drop_first=True,
+        dtype=float,
+    )
+    encoded_df = encoded_df.fillna(0).astype(float)
+
+    if encoded_df.empty or encoded_df.shape[1] == 0:
+        raise ValueError("Property-detail parsing produced no usable features")
+
+    scaled_features = StandardScaler().fit_transform(encoded_df)
+    return pd.DataFrame(
+        scaled_features,
+        columns=encoded_df.columns,
+        index=encoded_df.index,
+    )
+
+
+def distance_to_meters(distance: Any) -> float | None:
+    """Convert distance to meters; unsupported units remain missing."""
+    if not isinstance(distance, str):
+        return None
+
+    match = re.search(r"\d[\d,]*(?:\.\d+)?", distance)
+    if not match:
+        return None
+
+    value = float(match.group(0).replace(",", ""))
+    normalized = distance.casefold()
+
+    if (
+        "km" in normalized
+        or "kilometer" in normalized
+        or "kilometre" in normalized
+    ):
+        return value * 1000
+    if "meter" in normalized or re.search(r"\bm\b", normalized):
+        return value
+    return None
+
+
+def build_location_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Build and standardize the notebook's nearby-location distance matrix."""
+    location_records = []
+
+    for property_name, raw_advantages in zip(
+        df["PropertyName"],
+        df["LocationAdvantages"],
+    ):
+        advantages = parse_literal_mapping(raw_advantages)
+        distances = {
+            str(location): distance_to_meters(distance)
+            for location, distance in advantages.items()
+        }
+        location_records.append(
+            {"PropertyName": property_name, **distances}
+        )
+
+    location_df = pd.DataFrame(location_records).set_index("PropertyName")
+    if location_df.empty or location_df.shape[1] == 0:
+        raise ValueError("No location distances could be parsed")
+
+    # The notebook used 54 km as the missing-location sentinel.
+    location_df = location_df.fillna(54000).astype(float)
+    scaled_features = StandardScaler().fit_transform(location_df)
+    return pd.DataFrame(
+        scaled_features,
+        columns=location_df.columns,
+        index=location_df.index,
+    )
+
+
+def build_recommendation_model(df: pd.DataFrame) -> dict[str, Any]:
+    """
+    Create the three weighted content-similarity matrices from the notebook.
+
+    Weights (30/20/8) favor shared facilities, then unit/pricing details, then
+    shared travel distances. Keeping the component matrices in the artifact
+    makes it possible to tune this weighting later without re-parsing the CSV.
+    """
+    missing_columns = [
+        column for column in REQUIRED_COLUMNS if column not in df.columns
+    ]
+    if missing_columns:
+        raise KeyError(
+            f"Missing required columns for recommendation modeling: "
+            f"{missing_columns}"
+        )
+
+    properties = df.copy().reset_index(drop=True)
+    property_names = properties["PropertyName"].astype(str).tolist()
+    if len(set(property_names)) != len(property_names):
+        raise ValueError("PropertyName values must be unique")
+
+    facility_text = (
+        properties["TopFacilities"].apply(parse_facility_list).apply(" ".join)
+    )
+    if not facility_text.str.strip().any():
+        raise ValueError("No facility text could be parsed from TopFacilities")
+
+    tfidf_vectorizer = TfidfVectorizer(
+        stop_words="english",
+        ngram_range=(1, 2),
+    )
+    try:
+        tfidf_matrix = tfidf_vectorizer.fit_transform(facility_text)
+    except ValueError as error:
+        raise ValueError(
+            "TopFacilities did not contain usable text for TF-IDF"
+        ) from error
+
+    facilities_similarity = cosine_similarity(tfidf_matrix)
+
+    detail_features = build_property_detail_features(properties)
+    location_features = build_location_features(properties)
+
+    # Align to the exact catalog row order before calculating each matrix.
+    detail_features = detail_features.loc[property_names]
+    location_features = location_features.loc[property_names]
+    details_similarity = cosine_similarity(detail_features)
+    location_similarity = cosine_similarity(location_features)
+
+    combined_similarity = (
+        SIMILARITY_WEIGHTS["facilities"] * facilities_similarity
+        + SIMILARITY_WEIGHTS["property_details"] * details_similarity
+        + SIMILARITY_WEIGHTS["location"] * location_similarity
+    )
+
+    matrix_shape = (len(property_names), len(property_names))
+    for name, matrix in (
+        ("facilities", facilities_similarity),
+        ("property details", details_similarity),
+        ("location", location_similarity),
+        ("combined", combined_similarity),
+    ):
+        if matrix.shape != matrix_shape or not np.isfinite(matrix).all():
+            raise ValueError(
+                f"The {name} similarity matrix is invalid: {matrix.shape}"
+            )
+
+    logger.info(
+        "Built recommender for %d properties with %d similarity components",
+        len(property_names),
+        3,
+    )
+
+    return {
+        "format_version": 1,
+        "property_names": property_names,
+        "similarity_weights": SIMILARITY_WEIGHTS.copy(),
+        "facilities_similarity": facilities_similarity,
+        "property_details_similarity": details_similarity,
+        "location_similarity": location_similarity,
+        "combined_similarity": combined_similarity,
+    }
+
+
+def save_data(
+    recommendation_model: dict[str, Any],
+    properties: pd.DataFrame,
+    output_dir: str,
+) -> dict[str, str]:
+    """Persist the recommender bundle and readable property catalog."""
+    if recommendation_model is None or properties is None:
+        raise ValueError(
+            "Cannot save recommendation artifacts because data is None"
+        )
+
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+        model_path = os.path.join(output_dir, "recommendation_model.joblib")
+        catalog_path = os.path.join(output_dir, "property_catalog.csv")
+
+        joblib.dump(recommendation_model, model_path)
+        properties.to_csv(catalog_path, index=False)
+
+        logger.info("Recommendation model saved to: %s", model_path)
+        logger.info("Property catalog saved to: %s", catalog_path)
+        return {"model": model_path, "catalog": catalog_path}
+    except Exception:
+        logger.exception(
+            "Failed to save recommendation artifacts to %s",
+            output_dir,
+        )
+        raise
+
+
+def load_recommender(model_dir: str) -> dict[str, Any]:
+    """Load and validate a recommendation artifact bundle."""
+    model_path = os.path.join(model_dir, "recommendation_model.joblib")
+    if not os.path.isfile(model_path):
+        raise FileNotFoundError(
+            f"Recommendation model artifact does not exist: {model_path}"
+        )
+
+    recommendation_model = joblib.load(model_path)
+    required_keys = {
+        "format_version",
+        "property_names",
+        "combined_similarity",
+    }
+    missing_keys = required_keys.difference(recommendation_model)
+    if missing_keys:
+        raise ValueError(
+            "Recommendation artifact is missing fields: "
+            f"{sorted(missing_keys)}"
+        )
+
+    return recommendation_model
+
+
+def recommend_properties(
+    property_name: str,
+    recommendation_model: dict[str, Any],
+    top_n: int = 10,
+) -> pd.DataFrame:
+    """Return the top-N similar properties, excluding the query property."""
+    if top_n < 1:
+        raise ValueError(f"top_n must be at least 1; received {top_n}")
+
+    property_names = recommendation_model["property_names"]
+    normalized_names = [name.strip().casefold() for name in property_names]
+    query = property_name.strip().casefold()
+    matching_indices = [
+        index for index, name in enumerate(normalized_names) if name == query
+    ]
+
+    if not matching_indices:
+        raise KeyError(
+            "Property not found in recommendation catalog: "
+            f"{property_name}"
+        )
+    if len(matching_indices) > 1:
+        raise ValueError(f"Property name is ambiguous: {property_name}")
+
+    query_index = matching_indices[0]
+    similarity_scores = np.asarray(
+        recommendation_model["combined_similarity"]
+    )[query_index]
+
+    # Exclude the selected property itself, then sort by the notebook's
+    # weighted cosine similarity from highest to lowest.
+    ranked_indices = np.argsort(similarity_scores)[::-1]
+    ranked_indices = [
+        int(index) for index in ranked_indices if index != query_index
+    ][:top_n]
+
+    return pd.DataFrame(
+        {
+            "PropertyName": [
+                property_names[index] for index in ranked_indices
+            ],
+            "SimilarityScore": [
+                float(similarity_scores[index]) for index in ranked_indices
+            ],
+        }
+    )
+
+
+def main(data_path: str, output_dir: str) -> None:
+    """Run the recommendation artifact-building pipeline."""
+    try:
+        logger.info("Starting property-recommendation pipeline")
+        properties = load_data(data_path=data_path)
+        recommendation_model = build_recommendation_model(properties)
+        save_data(
+            recommendation_model=recommendation_model,
+            properties=properties,
+            output_dir=output_dir,
+        )
+        logger.info("Property-recommendation pipeline completed successfully")
+    except Exception:
+        logger.exception("Property-recommendation pipeline failed")
+        raise
+
+
+if __name__ == "__main__":
+    current_file = pathlib.Path(__file__)
+    home_dir = current_file.parent.parent.parent
+
+    data_path = home_dir / "data" / "raw" / "appartments.csv"
+    output_dir = home_dir / "model" / "recommendation"
+
+    logger.info("Current file: %s", current_file)
+    logger.info("Home directory: %s", home_dir)
+    logger.debug("Input data path: %s", data_path)
+    logger.debug("Output directory: %s", output_dir)
+
+    main(
+        data_path=str(data_path),
+        output_dir=str(output_dir),
+    )
+
+===== src/models/registry_model.py =====
+import json
+import logging
+import os
+import argparse
+
+import dagshub
+import joblib
+import mlflow
+import mlflow.sklearn
+
+
+# ---------------- Logging setup ----------------
+
+logger = logging.getLogger("model_registration")
+logger.setLevel(logging.DEBUG)
+
+formatter = logging.Formatter(
+    "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+
+console_handler = logging.StreamHandler()
+console_handler.setLevel(logging.DEBUG)
+console_handler.setFormatter(formatter)
+
+if not logger.handlers:
+    logger.addHandler(console_handler)
+
+
+# ---------------- DagsHub setup ----------------
+
+def setup_dagshub() -> None:
+    """Initialize DagsHub and configure the MLflow tracking server."""
+    try:
+        logger.debug("Initializing DagsHub")
+
+        # dagshub.init(
+        #     repo_owner="jubito27",
+        #     repo_name="mlops-mini-project",
+        #     mlflow=True,
+        # )
+
+        # mlflow.set_tracking_uri(
+        #     "https://dagshub.com/jubito27/mlops-mini-project.mlflow"
+        # )
+
+        # Set up DagsHub credentials for MLflow tracking
+        dagshub_token = os.getenv("DAGSHUB_PAT")
+        if not dagshub_token:
+            raise EnvironmentError("DAGSHUB_PAT environment variable is not set")
+
+        os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_token
+        os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
+
+        dagshub_url = "https://dagshub.com"
+        repo_owner = "jubito27"
+        repo_name = "gurgaon-estate"
+        # Set up MLflow tracking URI
+        mlflow.set_tracking_uri(f'{dagshub_url}/{repo_owner}/{repo_name}.mlflow')
+
+
+        logger.debug("DagsHub initialized successfully")
+
+    except Exception:
+        logger.exception("Failed to set up connection with DagsHub")
+        raise
+
+
+# ---------------- Model registration ----------------
+
+def load_model_info(file_path: str) -> dict:
+    """Load model information from a JSON file."""
+    logger.debug("Loading model info from: %s", file_path)
+
+    if not os.path.isfile(file_path):
+        logger.error("Model info file does not exist: %s", file_path)
+        raise FileNotFoundError(f"Model info file does not exist: {file_path}")
+
+    try:
+        with open(file_path, "r", encoding="utf-8") as file:
+            model_info = json.load(file)
+
+        logger.debug("Model info loaded: %s", model_info)
+        return model_info
+
+    except json.JSONDecodeError as e:
+        logger.exception("Invalid JSON in model info file: %s", file_path)
+        raise ValueError(f"Invalid JSON in model info file: {file_path}") from e
+
+    except Exception:
+        logger.exception("Unexpected error while loading model info")
+        raise
+
+
+def register_model(
+    model_name: str,
+    model_path: str,
+    metadata_path: str,
+) -> dict:
+    """Log the trained pipeline and register it with a Staging alias."""
+    setup_dagshub()
+
+    mlflow.set_experiment("dvc-pipeline")
+
+    try:
+        if not os.path.isfile(model_path):
+            raise FileNotFoundError(f"Trained model does not exist: {model_path}")
+        if not os.path.isfile(metadata_path):
+            raise FileNotFoundError(f"Model metadata does not exist: {metadata_path}")
+
+        with open(metadata_path, "r", encoding="utf-8") as file:
+            metadata = json.load(file)
+
+        pipeline = joblib.load(model_path)
+        if pipeline is None:
+            raise ValueError(f"Loaded model pipeline is None: {model_path}")
+
+        with mlflow.start_run(run_name="model_registration") as run:
+            mlflow.set_tags(
+                {
+                    "project": "gurgaon_estate",
+                    "stage": "model_registry",
+                    "model_type": metadata.get("model_type", "unknown"),
+                }
+            )
+            mlflow.log_params(
+                {
+                    "model_name": model_name,
+                    "model_path": model_path,
+                    "metadata_path": metadata_path,
+                }
+            )
+            mlflow.log_artifact(metadata_path, artifact_path="model_metadata")
+
+            model_info = mlflow.sklearn.log_model(
+                sk_model=pipeline,
+                name="real_estate_prediction_pipeline",
+                serialization_format="cloudpickle",
+            )
+
+            model_version = mlflow.register_model(
+                model_uri=model_info.model_uri,
+                name=model_name,
+            )
+
+            client = mlflow.tracking.MlflowClient()
+            client.set_registered_model_alias(
+                name=model_name,
+                alias="Staging",
+                version=model_version.version,
+            )
+
+            registration_info = {
+                "model_name": model_name,
+                "model_version": str(model_version.version),
+                "model_uri": model_info.model_uri,
+                "run_id": run.info.run_id,
+                "alias": "Staging",
+            }
+
+        logger.info(
+            "Model %s version %s registered with the Staging alias",
+            model_name,
+            model_version.version,
+        )
+        return registration_info
+
+    except Exception:
+        logger.exception("Error during model registration")
+        raise
+
+
+def main(model_dir: str, output_path: str, model_name: str) -> None:
+    try:
+        model_path = os.path.join(model_dir, "pipeline.pkl")
+        metadata_path = os.path.join(model_dir, "model_metadata.json")
+        registration_info = register_model(
+            model_name=model_name,
+            model_path=model_path,
+            metadata_path=metadata_path,
+        )
+
+        output_dir = os.path.dirname(output_path)
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+
+        with open(output_path, "w", encoding="utf-8") as file:
+            json.dump(registration_info, file, indent=2)
+
+        logger.info("Registration details saved to: %s", output_path)
+
+    except FileNotFoundError:
+        logger.exception("Required trained model artifact was not found")
+        raise
+
+    except Exception:
+        logger.exception("Failed to complete the model-registration process")
+        raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Register the trained real-estate model with MLflow."
+    )
+    parser.add_argument(
+        "--model-dir",
+        default="model",
+        help="Directory containing pipeline.pkl and model_metadata.json.",
+    )
+    parser.add_argument(
+        "--output-path",
+        default="reports/model_registry/registration.json",
+        help="Path for the registration metadata JSON output.",
+    )
+    parser.add_argument(
+        "--model-name",
+        default="gurgaon-real-estate-pipeline",
+        help="Name used for the MLflow registered model.",
+    )
+    args = parser.parse_args()
+
+    main(
+        model_dir=args.model_dir,
+        output_path=args.output_path,
+        model_name=args.model_name,
+    )
+===== scripts/promote_model.py =====
+"""Promote the model registered with the Staging alias to Production.
+
+DagsHub's MLflow registry uses model aliases. Avoid the legacy stage-transition
+API (/model-versions/transition-stage), which can return HTTP 403.
+"""
+
+import os
+
+import mlflow
+from mlflow.exceptions import MlflowException
+
+
+def promote_model() -> None:
+    dagshub_token = os.getenv("DAGSHUB_PAT")
+    if not dagshub_token:
+        raise EnvironmentError("DAGSHUB_PAT environment variable is not set")
+
+    # DagsHub uses the PAT as both the MLflow tracking username and password.
+    os.environ["MLFLOW_TRACKING_USERNAME"] = dagshub_token
+    os.environ["MLFLOW_TRACKING_PASSWORD"] = dagshub_token
+
+    repo_owner = os.getenv("DAGSHUB_REPO_OWNER", "jubito27")
+    repo_name = os.getenv("DAGSHUB_REPO_NAME", "gurgaon-estate")
+    tracking_uri = f"https://dagshub.com/{repo_owner}/{repo_name}.mlflow"
+    mlflow.set_tracking_uri(tracking_uri)
+
+    client = mlflow.MlflowClient()
+    model_name = "my_model"
+
+    # Registration assigns the newly registered version the Staging alias.
+    registered_model = client.get_registered_model(model_name)
+    aliases = registered_model.aliases or {}
+    staging_version = aliases.get("Staging")
+    if not staging_version:
+        raise RuntimeError(
+            f"No version of '{model_name}' has the 'Staging' alias. "
+            "Ensure the model-registration stage completed successfully."
+        )
+
+    current_production_version = aliases.get("Production")
+
+    # Preserve the previous production version before moving the Production alias.
+    if current_production_version and current_production_version != staging_version:
+        client.set_registered_model_alias(
+            name=model_name,
+            alias="PreviousProduction",
+            version=current_production_version,
+        )
+        print(
+            f"Previous production version {current_production_version} "
+            "preserved as alias 'PreviousProduction'"
+        )
+
+    client.set_registered_model_alias(
+        name=model_name,
+        alias="Production",
+        version=staging_version,
+    )
+
+    print(
+        f"Model '{model_name}' version {staging_version} "
+        "successfully promoted to Production"
+    )
+
+
+if __name__ == "__main__":
+    promote_model()
+
+===== flask-app/app.py =====
+import ast
+import base64
+import io
+import logging
+import math
+import os
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.io as pio
+import seaborn as sns
+from flask import Flask, Response, jsonify, render_template, request
+from wordcloud import WordCloud
+
+
+# ---------------- Logging and paths ----------------
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger("gurgaon_flask_app")
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
+PROCESSED_FEATURES_PATH = (
+    PROJECT_ROOT
+    / "data"
+    / "processed"
+    / "feature_selection"
+    / "gurgaon_properties_post_feature_selection_v2.csv"
+)
+RAW_FEATURES_PATH = (
+    RAW_DATA_DIR / "gurgaon_properties_post_feature_selection_v2.csv"
+)
+ANALYTICS_DATA_PATH = RAW_DATA_DIR / "data_viz1.csv"
+PROPERTY_CATALOG_PATH = (
+    PROJECT_ROOT / "model" / "recommendation" / "property_catalog.csv"
+)
+APARTMENT_DATA_PATH = RAW_DATA_DIR / "appartments.csv"
+PROPERTY_FEATURES_PATH = RAW_DATA_DIR / "gurgaon_properties.csv"
+PIPELINE_PATH = PROJECT_ROOT / "model" / "pipeline.pkl"
+RECOMMENDATION_MODEL_PATH = (
+    PROJECT_ROOT
+    / "model"
+    / "recommendation"
+    / "recommendation_model.joblib"
+)
+
+CARD_BG_COLOR = "#1e293b"
+PREDICTION_MARGIN_CR = 0.22
+
+pio.templates.default = "plotly_dark"
+plt.style.use("dark_background")
+
+app = Flask(__name__)
+
+
+def load_csv(path: Path, required_columns: tuple[str, ...]) -> pd.DataFrame:
+    """Load a project CSV and report missing files or required columns clearly."""
+    if not path.is_file():
+        raise FileNotFoundError(f"Required project data file not found: {path}")
+
+    df = pd.read_csv(path)
+    missing_columns = [
+        column for column in required_columns if column not in df.columns
+    ]
+    if missing_columns:
+        raise KeyError(
+            f"{path} is missing required columns: {missing_columns}"
+        )
+    return df
+
+
+def sorted_values(series: pd.Series) -> list[Any]:
+    """Return unique dropdown values in a stable order, including mixed types."""
+    values = series.dropna().unique().tolist()
+    return sorted(values, key=lambda value: str(value).casefold())
+
+
+def load_apartment_data() -> pd.DataFrame:
+    """Load the notebook's raw apartment catalog and remove its repeated header."""
+    # The DVC recommendation stage publishes the catalog alongside its model.
+    # Prefer that deployable artifact; retain the raw CSV as a local-dev fallback.
+    source_path = (
+        PROPERTY_CATALOG_PATH
+        if PROPERTY_CATALOG_PATH.is_file()
+        else APARTMENT_DATA_PATH
+    )
+    df = load_csv(
+        source_path,
+        (
+            "PropertyName",
+            "LocationAdvantages",
+            "TopFacilities",
+        ),
+    )
+    names = df["PropertyName"].fillna("").astype(str).str.strip()
+    df = df.loc[names.str.casefold().ne("propertyname")].copy()
+    df["PropertyName"] = df["PropertyName"].astype(str).str.strip()
+    df = df.loc[df["PropertyName"].ne("")].reset_index(drop=True)
+
+    if df.empty:
+        raise ValueError(f"No valid apartment rows found in {APARTMENT_DATA_PATH}")
+    return df
+
+
+def parse_literal_dict(value: Any) -> dict[str, Any]:
+    """Safely parse a dictionary stored as a CSV string."""
+    if isinstance(value, dict):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        return {}
+
+    try:
+        parsed = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def distance_to_meters(distance: Any) -> float | None:
+    """Convert supported kilometer or meter strings into meters."""
+    if not isinstance(distance, str):
+        return None
+
+    match = re.search(r"\d[\d,]*(?:\.\d+)?", distance)
+    if not match:
+        return None
+
+    amount = float(match.group(0).replace(",", ""))
+    normalized = distance.casefold()
+    if "km" in normalized or "kilometer" in normalized or "kilometre" in normalized:
+        return amount * 1000
+    if "meter" in normalized or re.search(r"\bm\b", normalized):
+        return amount
+    return None
+
+
+def build_location_frame(properties: pd.DataFrame) -> pd.DataFrame:
+    """Build the landmark-distance table used by the radius-search endpoint."""
+    rows = []
+    for property_name, raw_advantages in zip(
+        properties["PropertyName"],
+        properties["LocationAdvantages"],
+    ):
+        advantages = parse_literal_dict(raw_advantages)
+        rows.append(
+            {
+                "PropertyName": property_name,
+                **{
+                    str(location): distance_to_meters(distance)
+                    for location, distance in advantages.items()
+                },
+            }
+        )
+
+    if not rows:
+        return pd.DataFrame()
+    return pd.DataFrame(rows).set_index("PropertyName")
+
+
+def build_wordcloud_text() -> str:
+    """Use the original amenity lists as the word-cloud source."""
+    if PROPERTY_FEATURES_PATH.is_file():
+        features_df = load_csv(PROPERTY_FEATURES_PATH, ("features",))
+        words: list[str] = []
+        for value in features_df["features"].dropna():
+            if not isinstance(value, str):
+                continue
+            try:
+                parsed = ast.literal_eval(value)
+            except (ValueError, SyntaxError):
+                continue
+            if isinstance(parsed, (list, tuple, set)):
+                words.extend(str(item) for item in parsed if str(item).strip())
+        if words:
+            return " ".join(words)
+
+    # Keep the visualization usable if the detailed property file is absent
+    # or contains no parseable feature lists.
+    words = []
+    for value in apartment_df["TopFacilities"].dropna():
+        if isinstance(value, str):
+            try:
+                parsed = ast.literal_eval(value)
+            except (ValueError, SyntaxError):
+                continue
+            if isinstance(parsed, (list, tuple, set)):
+                words.extend(str(item) for item in parsed if str(item).strip())
+    return " ".join(words)
+
+
+# Prefer the generated pipeline input; the raw v2 file supports local app use
+# before DVC stages have generated the processed copy.
+FEATURES_DATA_PATH = (
+    PROCESSED_FEATURES_PATH
+    if PROCESSED_FEATURES_PATH.is_file()
+    else RAW_FEATURES_PATH
+)
+training_df = load_csv(
+    FEATURES_DATA_PATH,
+    (
+        "property_type",
+        "sector",
+        "price",
+        "bedRoom",
+        "bathroom",
+        "balcony",
+        "agePossession",
+        "built_up_area",
+        "servant room",
+        "store room",
+        "furnishing_type",
+        "luxury_category",
+        "floor_category",
+    ),
+)
+
+# The original exploratory notebook's data_viz1.csv is optional at deploy time.
+# The selected-feature DVC artifact is sufficient for all non-geographic charts.
+if ANALYTICS_DATA_PATH.is_file():
+    analytics_df = load_csv(
+        ANALYTICS_DATA_PATH,
+        ("property_type", "sector", "price", "bedRoom", "built_up_area"),
+    )
+else:
+    analytics_df = training_df.copy()
+    logger.info(
+        "Optional analytics CSV not found; using the DVC feature-selection data"
+    )
+
+for column in (
+    "price",
+    "price_per_sqft",
+    "built_up_area",
+    "latitude",
+    "longitude",
+    "bedRoom",
+):
+    if column in analytics_df.columns:
+        analytics_df[column] = pd.to_numeric(
+            analytics_df[column],
+            errors="coerce",
+        )
+
+if "price_per_sqft" not in analytics_df.columns:
+    area = pd.to_numeric(analytics_df["built_up_area"], errors="coerce")
+    price = pd.to_numeric(analytics_df["price"], errors="coerce")
+    analytics_df["price_per_sqft"] = np.where(
+        area > 0,
+        price * 10000 / area,
+        np.nan,
+    )
+
+apartment_df = load_apartment_data()
+location_df = build_location_frame(apartment_df)
+
+if location_df.empty or location_df.shape[1] == 0:
+    logger.warning("No parseable location distances were found in the raw catalog")
+
+
+# ---------------- Cached model loading ----------------
+
+@lru_cache(maxsize=1)
+def load_prediction_pipeline():
+    """Load the DVC-trained pipeline only when a prediction is requested."""
+    if not PIPELINE_PATH.is_file():
+        raise FileNotFoundError(
+            "Trained prediction pipeline not found. Run "
+            "`dvc repro 10_model_training` first: "
+            f"{PIPELINE_PATH}"
+        )
+
+    try:
+        import joblib
+    except ImportError as error:
+        raise RuntimeError(
+            "joblib is required to load the prediction pipeline. "
+            "Install project dependencies with `pip install -r requirements.txt`."
+        ) from error
+
+    pipeline = joblib.load(PIPELINE_PATH)
+    if pipeline is None:
+        raise ValueError(f"Loaded prediction pipeline is empty: {PIPELINE_PATH}")
+    return pipeline
+
+
+@lru_cache(maxsize=1)
+def load_recommendation_model() -> dict[str, Any]:
+    """Load and validate the DVC-built recommender artifact when needed."""
+    if not RECOMMENDATION_MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            "Recommendation model not found. Run "
+            "`dvc repro 13_recommendation` first: "
+            f"{RECOMMENDATION_MODEL_PATH}"
+        )
+
+    try:
+        import joblib
+    except ImportError as error:
+        raise RuntimeError(
+            "joblib is required to load the recommendation model. "
+            "Install project dependencies with `pip install -r requirements.txt`."
+        ) from error
+
+    model = joblib.load(RECOMMENDATION_MODEL_PATH)
+    required_keys = {"property_names", "combined_similarity"}
+    if not isinstance(model, dict) or not required_keys.issubset(model):
+        raise ValueError(
+            "Recommendation artifact has an invalid format: "
+            f"{RECOMMENDATION_MODEL_PATH}"
+        )
+
+    names = model["property_names"]
+    similarity = np.asarray(model["combined_similarity"])
+    expected_shape = (len(names), len(names))
+    if similarity.shape != expected_shape or not np.isfinite(similarity).all():
+        raise ValueError(
+            "Recommendation similarity matrix has an invalid shape or values"
+        )
+
+    model["combined_similarity"] = similarity
+    return model
+
+
+def api_error(message: str, status_code: int):
+    """Return a consistent API error object."""
+    return jsonify({"status": "error", "message": message}), status_code
+
+
+def get_json_object():
+    """Reject missing or non-object JSON request bodies."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    return data
+
+
+# ---------------- Page and options APIs ----------------
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/health")
+def health():
+    """Lightweight container and load-balancer health check."""
+    return jsonify({"status": "ok"}), 200
+
+
+@app.route("/api/options", methods=["GET"])
+def get_options():
+    return jsonify(
+        {
+            "sectors": sorted_values(training_df["sector"]),
+            "bedrooms": sorted_values(training_df["bedRoom"]),
+            "bathrooms": sorted_values(training_df["bathroom"]),
+            "balconies": sorted_values(training_df["balcony"]),
+            "property_age": sorted_values(training_df["agePossession"]),
+            "furnishing_type": sorted_values(training_df["furnishing_type"]),
+            "luxury_category": sorted_values(training_df["luxury_category"]),
+            "floor_category": sorted_values(training_df["floor_category"]),
+            "locations": sorted(location_df.columns.tolist()),
+            "apartments": apartment_df["PropertyName"].tolist(),
+            "analytics_sectors": ["overall"]
+            + sorted_values(analytics_df["sector"]),
+        }
+    )
+
+
+# ---------------- Price prediction API ----------------
+
+@app.route("/api/predict", methods=["POST"])
+def predict_price():
+    data = get_json_object()
+    if data is None:
+        return api_error("Request body must be a JSON object", 400)
+
+    required_fields = (
+        "property_type",
+        "sector",
+        "bedrooms",
+        "bathroom",
+        "balcony",
+        "property_age",
+        "built_up_area",
+        "servant_room",
+        "store_room",
+        "furnishing_type",
+        "luxury_category",
+        "floor_category",
+    )
+    missing_fields = [
+        field for field in required_fields if field not in data
+    ]
+    if missing_fields:
+        return api_error(f"Missing prediction fields: {missing_fields}", 400)
+
+    try:
+        category_fields = {
+            "property_type": "property_type",
+            "sector": "sector",
+            "balcony": "balcony",
+            "property_age": "agePossession",
+            "luxury_category": "luxury_category",
+            "floor_category": "floor_category",
+        }
+        category_values = {}
+        for request_field, data_column in category_fields.items():
+            value = data[request_field]
+            if value is None or not str(value).strip():
+                raise ValueError(f"{request_field} must not be empty")
+            value = str(value)
+            allowed_values = {
+                str(category)
+                for category in training_df[data_column].dropna().unique()
+            }
+            if value not in allowed_values:
+                raise ValueError(
+                    f"Unsupported {request_field}: {value}"
+                )
+            category_values[request_field] = value
+
+        bedroom_count = float(data["bedrooms"])
+        bathroom_count = float(data["bathroom"])
+        built_up_area = float(data["built_up_area"])
+        servant_room = float(data["servant_room"])
+        store_room = float(data["store_room"])
+        furnishing_type = float(data["furnishing_type"])
+
+        numeric_values = (
+            bedroom_count,
+            bathroom_count,
+            built_up_area,
+            servant_room,
+            store_room,
+            furnishing_type,
+        )
+        if not all(math.isfinite(value) for value in numeric_values):
+            raise ValueError("Numeric prediction fields must be finite")
+        if bedroom_count < 0 or bathroom_count < 0 or built_up_area <= 0:
+            raise ValueError(
+                "Bedrooms and bathrooms must be non-negative, and "
+                "built-up area must be greater than zero"
+            )
+        if servant_room < 0 or store_room < 0:
+            raise ValueError("Room counts must be non-negative")
+        allowed_furnishing_types = pd.to_numeric(
+            training_df["furnishing_type"],
+            errors="coerce",
+        ).dropna().unique()
+        if not any(
+            math.isclose(furnishing_type, float(value))
+            for value in allowed_furnishing_types
+        ):
+            raise ValueError(
+                f"Unsupported furnishing_type: {furnishing_type}"
+            )
+
+        input_df = pd.DataFrame(
+            [
+                {
+                    "property_type": category_values["property_type"],
+                    "sector": category_values["sector"],
+                    "bedRoom": bedroom_count,
+                    "bathroom": bathroom_count,
+                    "balcony": category_values["balcony"],
+                    "agePossession": category_values["property_age"],
+                    "built_up_area": built_up_area,
+                    "servant room": servant_room,
+                    "store room": store_room,
+                    "furnishing_type": furnishing_type,
+                    "luxury_category": category_values["luxury_category"],
+                    "floor_category": category_values["floor_category"],
+                }
+            ]
+        )
+    except (TypeError, ValueError) as error:
+        return api_error(str(error), 400)
+
+    try:
+        pipeline = load_prediction_pipeline()
+    except (FileNotFoundError, RuntimeError) as error:
+        return api_error(str(error), 503)
+    except Exception:
+        logger.exception("Could not load prediction pipeline")
+        return api_error("Could not load prediction pipeline; see server logs", 500)
+
+    try:
+        prediction = float(np.asarray(pipeline.predict(input_df)).reshape(-1)[0])
+        if not math.isfinite(prediction):
+            raise RuntimeError("The trained model returned a non-finite prediction")
+
+        # The current train_model.py fits directly to `price` in crores.
+        # Do not apply expm1 here; that would distort the raw-price prediction.
+        base_price = max(prediction, 0.0)
+        low = max(0.0, round(base_price - PREDICTION_MARGIN_CR, 2))
+        high = round(base_price + PREDICTION_MARGIN_CR, 2)
+        return jsonify({"status": "success", "low": low, "high": high})
+    except Exception:
+        logger.exception("Price prediction failed")
+        return api_error("Price prediction failed; see server logs", 500)
+
+
+# ---------------- Analytics APIs ----------------
+
+def apply_transparent_bg(fig):
+    """Keep charts consistent with the dashboard's dark card backgrounds."""
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
+    return fig
+
+
+def plot_response(fig) -> Response:
+    return Response(fig.to_json(), mimetype="application/json")
+
+
+@app.route("/api/analytics/geomap")
+def analytics_geomap():
+    # The checked-in DVC outputs do not include latitude/longitude coordinates.
+    # Show a useful sector-level price chart instead of returning a broken API.
+    if not {"latitude", "longitude"}.issubset(analytics_df.columns):
+        sector_df = (
+            analytics_df.groupby("sector", as_index=False)
+            .agg(
+                price_per_sqft=("price_per_sqft", "median"),
+                listings=("price", "size"),
+            )
+            .dropna(subset=["price_per_sqft"])
+            .sort_values("listings", ascending=False)
+            .head(20)
+        )
+        if sector_df.empty:
+            return api_error("No sector analytics are available", 404)
+        fig = px.bar(
+            sector_df,
+            x="sector",
+            y="price_per_sqft",
+            color="listings",
+            title="Price per Sq Ft by Sector (Top 20)",
+            labels={
+                "sector": "Sector",
+                "price_per_sqft": "Median price per sq ft",
+                "listings": "Listings",
+            },
+        )
+        fig.update_layout(xaxis_tickangle=-35)
+        return plot_response(apply_transparent_bg(fig))
+
+    try:
+        group_df = (
+            analytics_df.groupby("sector", as_index=False)[
+                [
+                    "price",
+                    "price_per_sqft",
+                    "built_up_area",
+                    "latitude",
+                    "longitude",
+                ]
+            ]
+            .mean()
+            .dropna(
+                subset=[
+                    "latitude",
+                    "longitude",
+                    "built_up_area",
+                    "price_per_sqft",
+                ]
+            )
+        )
+        group_df = group_df[group_df["built_up_area"] > 0]
+        if group_df.empty:
+            return api_error("No valid geographic analytics rows are available", 404)
+
+        map_options = {
+            "lat": "latitude",
+            "lon": "longitude",
+            "color": "price_per_sqft",
+            "size": "built_up_area",
+            "color_continuous_scale": px.colors.cyclical.IceFire,
+            "zoom": 10,
+            "center": {
+                "lat": float(group_df["latitude"].mean()),
+                "lon": float(group_df["longitude"].mean()),
+            },
+            "text": "sector",
+            "hover_name": "sector",
+        }
+        # Plotly renamed scatter_mapbox to scatter_map in newer releases.
+        scatter_map = getattr(px, "scatter_map", None)
+        if scatter_map is not None:
+            fig = scatter_map(
+                group_df,
+                map_style="open-street-map",
+                **map_options,
+            )
+        else:
+            fig = px.scatter_mapbox(
+                group_df,
+                mapbox_style="open-street-map",
+                **map_options,
+            )
+        fig.update_layout(
+            margin=dict(l=0, r=0, t=0, b=0),
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+        )
+        return plot_response(fig)
+    except Exception:
+        logger.exception("Geographic analytics failed")
+        return api_error("Geographic analytics failed; see server logs", 500)
+
+
+@app.route("/api/analytics/scatter")
+def analytics_scatter():
+    property_type = request.args.get("property_type", "flat")
+    if property_type not in {"flat", "house"}:
+        return api_error("property_type must be 'flat' or 'house'", 400)
+
+    property_df = analytics_df[
+        analytics_df["property_type"].astype(str).str.casefold()
+        == property_type
+    ].dropna(subset=["built_up_area", "price", "bedRoom"])
+
+    fig = px.scatter(
+        property_df,
+        x="built_up_area",
+        y="price",
+        color="bedRoom",
+        title=f"Area Vs Price ({property_type})",
+        render_mode="svg",
+    )
+    return plot_response(apply_transparent_bg(fig))
+
+
+@app.route("/api/analytics/pie")
+def analytics_pie():
+    sector = request.args.get("sector", "overall")
+    if sector == "overall":
+        pie_df = analytics_df.dropna(subset=["bedRoom"])
+    else:
+        available_sectors = set(analytics_df["sector"].dropna().astype(str))
+        if sector not in available_sectors:
+            return api_error(f"Unknown sector: {sector}", 400)
+        pie_df = analytics_df[
+            analytics_df["sector"].astype(str) == sector
+        ].dropna(subset=["bedRoom"])
+
+    fig = px.pie(
+        pie_df,
+        names="bedRoom",
+        title=f"BHK Distribution ({sector})",
+    )
+    return plot_response(apply_transparent_bg(fig))
+
+
+@app.route("/api/analytics/boxplot")
+def analytics_boxplot():
+    bhk_price_df = analytics_df[
+        analytics_df["bedRoom"] <= 4
+    ].dropna(subset=["bedRoom", "price"])
+    fig = px.box(
+        bhk_price_df,
+        x="bedRoom",
+        y="price",
+        title="BHK Price Range",
+    )
+    return plot_response(apply_transparent_bg(fig))
+
+
+@lru_cache(maxsize=1)
+def get_feature_text() -> str:
+    return build_wordcloud_text()
+
+
+@app.route("/api/analytics/wordcloud")
+def analytics_wordcloud():
+    try:
+        feature_text = get_feature_text()
+        if not feature_text.strip():
+            return api_error("No property feature text is available", 404)
+
+        wordcloud = WordCloud(
+            width=800,
+            height=400,
+            background_color=CARD_BG_COLOR,
+            colormap="Pastel1",
+            stopwords={"s"},
+            min_font_size=10,
+        ).generate(feature_text)
+
+        image_buffer = io.BytesIO()
+        wordcloud.to_image().save(image_buffer, format="PNG")
+        encoded = base64.b64encode(image_buffer.getvalue()).decode("utf-8")
+        return jsonify({"image": encoded})
+    except Exception:
+        logger.exception("Word-cloud generation failed")
+        return api_error("Word-cloud generation failed; see server logs", 500)
+
+
+@app.route("/api/analytics/distplot")
+def analytics_distplot():
+    house_prices = analytics_df.loc[
+        analytics_df["property_type"] == "house",
+        "price",
+    ].dropna()
+    flat_prices = analytics_df.loc[
+        analytics_df["property_type"] == "flat",
+        "price",
+    ].dropna()
+    if house_prices.empty and flat_prices.empty:
+        return api_error("No price data is available for the distribution", 404)
+
+    fig, axis = plt.subplots(figsize=(10, 4))
+    fig.patch.set_facecolor(CARD_BG_COLOR)
+    axis.set_facecolor(CARD_BG_COLOR)
+
+    if not house_prices.empty:
+        sns.histplot(
+            house_prices,
+            kde=len(house_prices) > 1,
+            stat="density",
+            label="House",
+            ax=axis,
+            element="step",
+            color="#818cf8",
+        )
+    if not flat_prices.empty:
+        sns.histplot(
+            flat_prices,
+            kde=len(flat_prices) > 1,
+            stat="density",
+            label="Flat",
+            ax=axis,
+            element="step",
+            color="#34d399",
+        )
+
+    axis.legend()
+    axis.set_xlabel("Price (Cr)")
+    axis.set_ylabel("Density")
+    axis.set_title("Property Type Price Distribution")
+
+    image_buffer = io.BytesIO()
+    fig.savefig(
+        image_buffer,
+        format="png",
+        bbox_inches="tight",
+        facecolor=fig.get_facecolor(),
+    )
+    plt.close(fig)
+    image_buffer.seek(0)
+    encoded = base64.b64encode(image_buffer.getvalue()).decode("utf-8")
+    return jsonify({"image": encoded})
+
+
+# ---------------- Recommender APIs ----------------
+
+@app.route("/api/recommend/search", methods=["POST"])
+def search_location():
+    data = get_json_object()
+    if data is None:
+        return api_error("Request body must be a JSON object", 400)
+
+    location = data.get("location")
+    if not isinstance(location, str) or location not in location_df.columns:
+        return api_error("Select a valid location", 400)
+
+    try:
+        radius_km = float(data.get("radius"))
+        if not math.isfinite(radius_km) or radius_km <= 0:
+            raise ValueError("radius must be a finite number greater than zero")
+    except (TypeError, ValueError) as error:
+        return api_error(str(error), 400)
+
+    distances = location_df[location].dropna()
+    results = distances[distances < radius_km * 1000].sort_values()
+    response_results = [
+        {
+            "name": str(property_name),
+            "distance": round(float(distance) / 1000, 1),
+        }
+        for property_name, distance in results.items()
+    ]
+    return jsonify({"status": "success", "results": response_results})
+
+
+@app.route("/api/recommend/apartments", methods=["POST"])
+def recommend_apartments():
+    data = get_json_object()
+    if data is None:
+        return api_error("Request body must be a JSON object", 400)
+
+    property_name = data.get("apartment")
+    if not isinstance(property_name, str) or not property_name.strip():
+        return api_error("Select an apartment to get recommendations", 400)
+
+    try:
+        model = load_recommendation_model()
+    except (FileNotFoundError, RuntimeError) as error:
+        return api_error(str(error), 503)
+    except Exception:
+        logger.exception("Could not load recommendation model")
+        return api_error(
+            "Could not load recommendation model; see server logs",
+            500,
+        )
+
+    property_names = model["property_names"]
+    query = property_name.strip().casefold()
+    matching_indices = [
+        index
+        for index, name in enumerate(property_names)
+        if str(name).strip().casefold() == query
+    ]
+    if not matching_indices:
+        return api_error(f"Apartment not found: {property_name}", 404)
+
+    query_index = matching_indices[0]
+    similarity_scores = model["combined_similarity"][query_index]
+    ranked_indices = np.argsort(similarity_scores)[::-1]
+    ranked_indices = [
+        int(index) for index in ranked_indices if index != query_index
+    ][:5]
+
+    results = [
+        {
+            "property": str(property_names[index]),
+            "score": round(float(similarity_scores[index]), 4),
+        }
+        for index in ranked_indices
+    ]
+    return jsonify({"status": "success", "results": results})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "5000"))
+    debug = os.environ.get("FLASK_DEBUG", "").casefold() in {"1", "true", "yes"}
+    app.run(host="127.0.0.1", debug=debug, port=port)
+
+===== tests/test_flask_app.py =====
+"""Tests for the Flask real-estate dashboard and its model API contracts."""
+
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+FLASK_APP_DIR = ROOT / "flask-app"
+sys.path.insert(0, str(FLASK_APP_DIR))
+
+import app as flask_app  # noqa: E402
+
+
+class FakePipeline:
+    def __init__(self, prediction):
+        self.prediction = prediction
+        self.input_frame = None
+
+    def predict(self, input_frame):
+        self.input_frame = input_frame
+        return np.array([self.prediction])
+
+
+class FlaskAppTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = flask_app.app.test_client()
+        cls.options = cls.client.get("/api/options").get_json()
+
+    def make_prediction_payload(self):
+        return {
+            "property_type": flask_app.training_df["property_type"]
+            .dropna()
+            .iloc[0],
+            "sector": self.options["sectors"][0],
+            "bedrooms": self.options["bedrooms"][0],
+            "bathroom": self.options["bathrooms"][0],
+            "balcony": self.options["balconies"][0],
+            "property_age": self.options["property_age"][0],
+            "built_up_area": 1000,
+            "servant_room": 0,
+            "store_room": 0,
+            "furnishing_type": self.options["furnishing_type"][0],
+            "luxury_category": self.options["luxury_category"][0],
+            "floor_category": self.options["floor_category"][0],
+        }
+
+    def test_home_page(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Gurgaon Real Estate Analytics", response.data)
+        self.assertIn(b"/static/style/style.css", response.data)
+
+    def test_health_endpoint(self):
+        response = self.client.get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok"})
+
+    def test_analytics_endpoints_render(self):
+        endpoints = (
+            "/api/analytics/geomap",
+            "/api/analytics/scatter?property_type=flat",
+            "/api/analytics/pie",
+            "/api/analytics/boxplot",
+            "/api/analytics/wordcloud",
+            "/api/analytics/distplot",
+        )
+        for endpoint in endpoints:
+            with self.subTest(endpoint=endpoint):
+                response = self.client.get(endpoint)
+                self.assertEqual(
+                    response.status_code,
+                    200,
+                    msg=f"{endpoint}: {response.get_data(as_text=True)[:300]}",
+                )
+
+    def test_options_use_project_data(self):
+        response = self.client.get("/api/options")
+        self.assertEqual(response.status_code, 200)
+        options = response.get_json()
+        self.assertTrue(options["sectors"])
+        self.assertTrue(options["locations"])
+        self.assertTrue(options["apartments"])
+        self.assertEqual(options["analytics_sectors"][0], "overall")
+
+    def test_prediction_returns_direct_price_range(self):
+        pipeline = FakePipeline(prediction=1.5)
+        with patch.object(
+            flask_app,
+            "load_prediction_pipeline",
+            return_value=pipeline,
+        ):
+            response = self.client.post(
+                "/api/predict",
+                json=self.make_prediction_payload(),
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {"status": "success", "low": 1.28, "high": 1.72},
+        )
+        self.assertEqual(
+            pipeline.input_frame.loc[0, "built_up_area"],
+            1000,
+        )
+
+    def test_prediction_rejects_unknown_categories(self):
+        payload = self.make_prediction_payload()
+        payload["sector"] = "not-a-training-sector"
+        response = self.client.post("/api/predict", json=payload)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["status"], "error")
+
+    def test_apartment_recommendations_exclude_selected_property(self):
+        model = {
+            "property_names": ["Alpha", "Beta", "Gamma"],
+            "combined_similarity": np.array(
+                [
+                    [1.0, 0.8, 0.2],
+                    [0.8, 1.0, 0.3],
+                    [0.2, 0.3, 1.0],
+                ]
+            ),
+        }
+        with patch.object(
+            flask_app,
+            "load_recommendation_model",
+            return_value=model,
+        ):
+            response = self.client.post(
+                "/api/recommend/apartments",
+                json={"apartment": "Beta"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        results = response.get_json()["results"]
+        self.assertEqual(results[0], {"property": "Alpha", "score": 0.8})
+        self.assertNotIn("Beta", [result["property"] for result in results])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+===== tests/test_model.py =====
+"""Regression-model smoke tests for the DVC artifacts used by the web app."""
+
+import unittest
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+FEATURES_PATH = (
+    ROOT
+    / "data"
+    / "processed"
+    / "feature_selection"
+    / "gurgaon_properties_post_feature_selection_v2.csv"
+)
+PIPELINE_PATH = ROOT / "model" / "pipeline.pkl"
+
+
+class TestRegressionPipeline(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        for path in (FEATURES_PATH, PIPELINE_PATH):
+            if not path.is_file():
+                raise FileNotFoundError(
+                    f"Required DVC deployment artifact is missing: {path}"
+                )
+        cls.pipeline = joblib.load(PIPELINE_PATH)
+        cls.frame = pd.read_csv(FEATURES_PATH)
+        if cls.frame.empty or "price" not in cls.frame:
+            raise ValueError("Feature-selection data is empty or has no price target")
+        cls.features = cls.frame.drop(columns=["price"]).head(25)
+
+    def test_pipeline_loads(self):
+        self.assertIsNotNone(self.pipeline)
+        self.assertTrue(callable(getattr(self.pipeline, "predict", None)))
+
+    def test_pipeline_predicts_finite_prices(self):
+        predictions = np.asarray(self.pipeline.predict(self.features)).reshape(-1)
+        self.assertEqual(len(predictions), len(self.features))
+        self.assertTrue(np.isfinite(predictions).all())
+
+
+if __name__ == "__main__":
+    unittest.main()
