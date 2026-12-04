@@ -51,7 +51,8 @@ class FlaskAppTests(unittest.TestCase):
     def test_home_page(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn(b"Gurgaon Real Estate Analytics", response.data)
+        self.assertIn(b"Gurgaon Estates", response.data)
+        self.assertIn(b"Smart Property Valuation", response.data)
         self.assertIn(b"/static/style/style.css", response.data)
 
     def test_health_endpoint(self):
